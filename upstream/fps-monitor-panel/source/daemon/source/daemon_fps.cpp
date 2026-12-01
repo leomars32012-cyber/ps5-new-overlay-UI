@@ -546,6 +546,7 @@ void *fps_sampler_thread(void *args) noexcept {
   time_t last_pid_check = 0;
   time_t last_cfg_check = 0;
   int last_enabled = -1;
+  int last_framegen_safe_mode = -1;
   int last_publish_valid = -1;
   uint64_t last_diag_ns = 0;
   uint64_t last_publish_diag_ns = 0;
@@ -560,6 +561,24 @@ void *fps_sampler_thread(void *args) noexcept {
       last_cfg_check = now_wall;
     }
     const onion::Settings cfg = g_settings.snapshot();
+    const bool framegen_safe_mode = cfg.overlay_framegen_safe_mode;
+    if (last_framegen_safe_mode != static_cast<int>(framegen_safe_mode)) {
+      LOG_INFO("fps: framegen safe mode %s; PS5-native AGC sampling %s",
+               framegen_safe_mode ? "enabled" : "disabled",
+               framegen_safe_mode ? "skipped" : "enabled");
+      last_framegen_safe_mode = static_cast<int>(framegen_safe_mode);
+      agc.reset();
+      ring_st = {};
+      global_st = {};
+      ring_log.reset();
+      global_log.reset();
+      calibration.reset();
+      frames.restart();
+      window_n = 0;
+      window_i = 0;
+      dead_ticks = 0;
+      last_publish_valid = -1;
+    }
     const bool enabled = cfg.overlay_enabled && cfg.overlay_fps;
     if (last_enabled != static_cast<int>(enabled)) {
       LOG_DEBUG("fps-diag: render config overlay=%d fps=%d enabled=%d",
@@ -829,7 +848,10 @@ void *fps_sampler_thread(void *args) noexcept {
     uint32_t ring_size_diag = 0;
     uint32_t ring_idx_diag = 0;
     uint64_t global_va_diag = 0;
-    if (onion::fps::is_ps5_native_title(tid.c_str())) {
+    /* Frame-generation safe mode deliberately avoids all AGC process-memory
+     * discovery and reads. The independent /dev/dce sampler remains active;
+     * with no render counter, scanout becomes the published FPS source. */
+    if (onion::fps::is_ps5_native_title(tid.c_str()) && !framegen_safe_mode) {
       if (agc.sample_ring(cached_pid, &ring_count, &ring_sample_status)) {
         ring_rate_diag = sample_hz(ring_st, ring_count, &ring_hz);
         if (ring_log.ok())
