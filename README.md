@@ -20,6 +20,28 @@ The upstream monitoring pipeline provides:
 - Detail modes: `minimal`, `compact`, `panel`, and `full`.
 - Themes: `classic`, `mono`, `aurora`, and `vice`.
 
+### Frame-generation FPS detection and Safe Mode
+
+The FPS pipeline can report the display scanout rate when frame-generation output is materially ahead of the game's own render rate. It uses the existing PS5 `/dev/dce` display-flip counter; when scanout is at least 1.25× the available render rate, the HUD selects scanout as the displayed FPS source. The existing calibrated multi-pass path and ordinary render-rate behavior are preserved.
+
+This is a passive telemetry approach: the overlay does not read frame-generation payload memory, submit VideoOut flips, add a frame-generation hook, or add another sampler/thread. The scanout-led detection was hardware-tested successfully with **PS5-MVFG** and **LPZ-Framegen**. Compatibility with other payloads depends on whether their generated frames are reflected in the sampled display scanout counter.
+
+#### Frame-generation Safe Mode
+
+Set this option under the existing `[overlay]` section of `config.ini`:
+
+```ini
+framegen_safe_mode=true
+```
+
+- Default: `false` (normal telemetry behavior is unchanged).
+- When enabled for PS5-native titles, the daemon skips AGC process-memory discovery and ring/global counter reads.
+- FPS continues to use the existing `/dev/dce` scanout sampler, so the displayed rate is based on frames reaching the display path.
+- No additional sampler, thread, game hook, VideoOut hook, or payload-memory access is introduced.
+- The setting is parsed and serialized by the existing settings system and can be changed through the INI configuration.
+
+Safe Mode reduces the overlay's AGC telemetry interaction; it is **not** a universal overlay compatibility switch. The existing ShellUI HUD injection path remains active, so it cannot guarantee freedom from conflicts with another overlay that hooks the same ShellUI lifecycle. PS4 BC hook behavior is unchanged.
+
 ### System telemetry
 
 The ShellUI sampler independently tracks CPU load and temperature, SoC temperature, GPU core-rail power, system RAM, VRAM, fan duty, CPU/GPU clocks, M.2 SSD temperature, SoC power and the console IPv4 address.
@@ -159,6 +181,7 @@ bash upstream/fps-monitor-panel/scripts/test.sh
 
 The script compiles with C++20, `-Wall` and `-Werror`. It runs:
 - `tests/host/web_config_test.cpp` for validation, URL/form decoding, update parsing, configuration updates and JSON serialization.
+- `tests/host/fps_formula_test.cpp` for scanout-ahead selection, normal render-rate preservation, the 1.25× threshold, existing multi-pass behavior and scanout fallback.
 - `tests/host/scene_test.cpp` for scene helpers, metric visibility/order, layouts and generated render cases.
 
 Optional SVG/PNG render output (requires `rsvg-convert`):
@@ -190,6 +213,7 @@ The tested standard payload from the PID-accounting change was confirmed working
 ## Validation status and known limitations
 
 - Host tests cover the portable settings and scene-building logic; they do not execute ShellUI or firmware kernel APIs.
+- The frame-generation FPS path has passed host formula tests and user-reported hardware checks with PS5-MVFG and LPZ-Framegen. Safe Mode has passed CI and a user-reported PS5 smoke test; this is not exhaustive compatibility or kernel-panic testing.
 - A successful PS5 cross-build proves compilation/linking, not that a metric's kernel symbol, sensor selector, units or interpretation is valid on every firmware.
 - GPU temperature is the SoC sensor-0 value currently displayed in the GPU section.
 - GPU power is the GPU core rail and must not be described as GPU utilization.

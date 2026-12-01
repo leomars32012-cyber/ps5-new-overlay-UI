@@ -851,6 +851,9 @@ bool apply_parser(IniParser *parser, Settings *out) {
       parse_bool(ini_get(parser, "overlay.show_gpu"), out->overlay_gpu);
   out->overlay_fps =
       parse_bool(ini_get(parser, "overlay.show_fps"), out->overlay_fps);
+  out->overlay_framegen_safe_mode = parse_bool(
+      ini_get(parser, "overlay.framegen_safe_mode"),
+      out->overlay_framegen_safe_mode);
   out->overlay_ram =
       parse_bool(ini_get(parser, "overlay.show_memory"), out->overlay_ram);
   out->overlay_ip = parse_bool(ini_get(parser, "overlay.show_ip_address"),
@@ -1092,6 +1095,10 @@ std::string settings_serialize(const Settings &in) {
   b += "# show_fps displays the skip-hook in-game frame rate.\n";
   b += "# Available values: true, false\n";
   b += "show_fps=" + bool_text(in.overlay_fps) + "\n";
+  b += "# framegen_safe_mode disables AGC process-memory sampling for PS5-native titles.\n";
+  b += "# FPS then comes from the existing /dev/dce scanout sampler only.\n";
+  b += "# Available values: true, false\n";
+  b += "framegen_safe_mode=" + bool_text(in.overlay_framegen_safe_mode) + "\n";
   b += "# show_memory displays memory usage.\n";
   b += "# Available values: true, false\n";
   b += "show_memory=" + bool_text(in.overlay_ram) + "\n";

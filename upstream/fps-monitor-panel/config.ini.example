@@ -14,6 +14,10 @@ schema_version=1
 # enabled shows or hides the whole overlay.
 # Available values: true, false
 enabled=true
+# framegen_safe_mode avoids AGC process-memory sampling while using frame-generation payloads.
+# FPS uses the existing /dev/dce scanout sampler only; PS4 BC hook behaviour is unchanged.
+# Available values: true, false (default: false)
+framegen_safe_mode=false
 # edge chooses the screen edge the overlay is anchored to.
 # Available values: top, bottom
 edge=top

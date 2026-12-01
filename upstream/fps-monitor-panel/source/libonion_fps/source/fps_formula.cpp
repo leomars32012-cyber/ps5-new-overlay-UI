@@ -7,6 +7,13 @@
 
 namespace onion {
 namespace fps {
+namespace {
+
+/* A sustained scanout lead this large indicates additional presented frames
+ * (e.g. frame generation) beyond the game's render counter. */
+constexpr float kScanoutAheadRatio = 1.25f;
+
+} // namespace
 
 double hz_from_delta(uint64_t dcount, double dt_sec) {
   if (dcount == 0 || dt_sec <= 0.0)
@@ -88,6 +95,12 @@ HybridOut compose(const HybridIn &in) {
   if (in.calibration_ready && in.multipass && scanout && render) {
     main = in.scanout;
     src |= ONION_FPS_SRC_MULTIPASS;
+  } else if (scanout && render &&
+             in.scanout >= render_fps * kScanoutAheadRatio) {
+    /* /dev/dce counts frames submitted to the display path, including
+     * generated frames. Prefer it when it materially exceeds game rendering. */
+    main = in.scanout;
+    src |= ONION_FPS_SRC_SCANOUT_AHEAD;
   } else {
     main = render ? render_fps : (scanout ? in.scanout : 0.f);
     if (scanout && render)
