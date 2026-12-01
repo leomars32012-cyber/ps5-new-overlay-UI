@@ -1,6 +1,6 @@
 # PS5 FPS Monitor Overlay
 
-<sub>Repository release line: `v1.0.16-beta.15` (documentation/build target; release publication pending).</sub>
+<sub>Latest published release: `v1.0.16-beta.15`. The frame-generation FPS and Safe Mode changes are merged after that release and await the next tagged build.</sub>
 
 A native in-game performance HUD for jailbroken PlayStation 5 consoles. The shipped payload is based on **[rawalakshay/fps-monitor-panel](https://github.com/rawalakshay/fps-monitor-panel)**. The upstream implementation is the active product foundation; this repository retains its source, build system, settings app, license and notices under `upstream/fps-monitor-panel/`.
 
