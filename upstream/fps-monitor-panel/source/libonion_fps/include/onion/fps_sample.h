@@ -30,7 +30,8 @@ enum OnionFpsSource {
   ONION_FPS_SRC_GLOBAL = 1u << 2,
   ONION_FPS_SRC_HYBRID = 1u << 3,
   ONION_FPS_SRC_MULTIPASS = 1u << 4,
-  ONION_FPS_SRC_BC = 1u << 5
+  ONION_FPS_SRC_BC = 1u << 5,
+  ONION_FPS_SRC_SCANOUT_AHEAD = 1u << 6
 };
 
 /* ext_layout values. 0 (what older daemons leave there) = no extension. */
