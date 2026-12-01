@@ -13,6 +13,14 @@ trap 'rm -rf "$tmp"' EXIT
 
 "${CXX:-c++}" -std=c++20 -Wall -Werror -I "$root/source/fps_monitor/source" \
   "$root/tests/host/web_config_test.cpp" -o "$tmp/web_config_test"
+
+# Pure FPS composition tests (no PS5 SDK or console required).
+"${CXX:-c++}" -std=c++20 -Wall -Werror \
+  -I "$root/source/include" -I "$root/source/libonion_fps/include" \
+  "$root/tests/host/fps_formula_test.cpp" \
+  "$root/source/libonion_fps/source/fps_formula.cpp" \
+  -o "$tmp/fps_formula_test"
+"$tmp/fps_formula_test"
 "$tmp/web_config_test"
 
 "${CXX:-c++}" -std=c++20 -Wall -Werror -I "$root/source/shellui/include" \
