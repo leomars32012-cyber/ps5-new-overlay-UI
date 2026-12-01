@@ -505,6 +505,8 @@ struct Settings {
   bool overlay_cpu = true;
   bool overlay_gpu = true;
   bool overlay_fps = true;
+  /** Use display scanout only for PS5-native FPS when frame-generation payloads are active. */
+  bool overlay_framegen_safe_mode = false;
   bool overlay_ip = false;
   /** Show current fan duty (percent) on the overlay bar. */
   bool overlay_fan = false;
