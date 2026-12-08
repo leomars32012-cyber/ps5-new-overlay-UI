@@ -639,8 +639,9 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
   static int cpu_temp_failing = 0;
   static int soc_temp_failing = 0;
   int t = 0;
+  int rc = 0;
   if (g_settings.overlay_cpu) {
-    int rc = ONION_TELEMETRY_CALL(CpuTemperature,
+    rc = ONION_TELEMETRY_CALL(CpuTemperature,
                                   (sceKernelGetCpuTemperature(&t)));
     s.cpu_temp_valid = rc == 0 && t > 0 && t < 150;
     log_source_state(s.cpu_temp_valid, cpu_temp_failing,
