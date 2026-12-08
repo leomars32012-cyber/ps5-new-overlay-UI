@@ -607,6 +607,7 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
 #endif
   scene::SystemReadings &s = g_readings.sys;
 
+  if (g_settings.overlay_cpu) {
   /* The first success spans the microseconds between the two seed
    * snapshots, so it is dropped. Two failures in a row blank the column
    * rather than leave a stale number that looks live. */
@@ -630,40 +631,57 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
   } else if (++cpu_failures >= 2) {
     s.cpu_valid = false;
   }
+  } else {
+    s.cpu_valid = false;
+  }
 
   /* code is the rc, or the out-of-range reading when rc was 0. */
   static int cpu_temp_failing = 0;
   static int soc_temp_failing = 0;
   int t = 0;
-  int rc = ONION_TELEMETRY_CALL(CpuTemperature,
-                                (sceKernelGetCpuTemperature(&t)));
-  s.cpu_temp_valid = rc == 0 && t > 0 && t < 150;
-  log_source_state(s.cpu_temp_valid, cpu_temp_failing,
-                   "sceKernelGetCpuTemperature", rc ? rc : t);
-  if (s.cpu_temp_valid)
-    s.cpu_temp = t;
-  t = 0;
-  rc = ONION_TELEMETRY_CALL(SocTemperature,
-                            (sceKernelGetSocSensorTemperature(0, &t)));
-  s.soc_temp_valid = rc == 0 && t > 0 && t < 150;
-  log_source_state(s.soc_temp_valid, soc_temp_failing,
-                   "sceKernelGetSocSensorTemperature", rc ? rc : t);
-  if (s.soc_temp_valid)
-    s.soc_temp = t;
+  int rc = 0;
+  if (g_settings.overlay_cpu) {
+    rc = ONION_TELEMETRY_CALL(CpuTemperature,
+                                  (sceKernelGetCpuTemperature(&t)));
+    s.cpu_temp_valid = rc == 0 && t > 0 && t < 150;
+    log_source_state(s.cpu_temp_valid, cpu_temp_failing,
+                     "sceKernelGetCpuTemperature", rc ? rc : t);
+    if (s.cpu_temp_valid)
+      s.cpu_temp = t;
+  } else {
+    s.cpu_temp_valid = false;
+  }
+  if (g_settings.overlay_gpu) {
+    t = 0;
+    const int rc = ONION_TELEMETRY_CALL(
+        SocTemperature, (sceKernelGetSocSensorTemperature(0, &t)));
+    s.soc_temp_valid = rc == 0 && t > 0 && t < 150;
+    log_source_state(s.soc_temp_valid, soc_temp_failing,
+                     "sceKernelGetSocSensorTemperature", rc ? rc : t);
+    if (s.soc_temp_valid)
+      s.soc_temp = t;
+  } else {
+    s.soc_temp_valid = false;
+  }
 
   /* M.2 NVMe temperature is exposed by SoC sensor channel 2. */
   static int ssd_temp_failing = 0;
-  t = 0;
-  rc = ONION_TELEMETRY_CALL(SsdTemperature,
-                            (sceKernelGetSocSensorTemperature(2, &t)));
-  s.ssd_temp_valid = rc == 0 && t >= 20 && t <= 130;
-  log_source_state(s.ssd_temp_valid, ssd_temp_failing,
-                   "sceKernelGetSocSensorTemperature(channel 2)", rc ? rc : t);
-  if (s.ssd_temp_valid)
-    s.ssd_temp = t;
+  if (g_settings.overlay_ssd_temp) {
+    t = 0;
+    rc = ONION_TELEMETRY_CALL(
+        SsdTemperature, (sceKernelGetSocSensorTemperature(2, &t)));
+    s.ssd_temp_valid = rc == 0 && t >= 20 && t <= 130;
+    log_source_state(s.ssd_temp_valid, ssd_temp_failing,
+                     "sceKernelGetSocSensorTemperature(channel 2)", rc ? rc : t);
+    if (s.ssd_temp_valid)
+      s.ssd_temp = t;
+  } else {
+    s.ssd_temp_valid = false;
+  }
 
   /* CPU clock: highest reported core clock, then the kernel frequency API. */
   static int cpu_clock_failing = 0;
+  if (g_settings.overlay_cpu_clock) {
   int cpu_mhz = 0;
   int core_clocks[16] = {};
   int cpu_clock_rc = -1;
@@ -685,9 +703,13 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
                    "CPU clock telemetry", s.cpu_clock_valid ? cpu_mhz : cpu_clock_rc);
   if (s.cpu_clock_valid)
     s.cpu_clock_mhz = cpu_mhz;
+  } else {
+    s.cpu_clock_valid = false;
+  }
 
   /* GPU GFXCLK is domain 20 in the SoC clock array. */
   static int gpu_clock_failing = 0;
+  if (g_settings.overlay_gpu_clock) {
   uint32_t soc_clocks[32] = {};
   int gpu_clock_rc = -1;
   uint32_t gpu_mhz = 0;
@@ -700,26 +722,34 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
                    "sceKernelGetSocClock(GFXCLK)", s.gpu_clock_valid ? static_cast<int>(gpu_mhz) : gpu_clock_rc);
   if (s.gpu_clock_valid)
     s.gpu_clock_mhz = static_cast<int>(gpu_mhz);
-
-  int used = 0, free_mb = 0, total = 0;
-  s.ram_valid = Get_Page_Table_Stats(kVmSystem, kPageTableRam, &used, &free_mb,
-                                     &total) &&
-                total > 0;
-  if (s.ram_valid) {
-    s.ram_used_mb = used;
-    s.ram_total_mb = total;
+  } else {
+    s.gpu_clock_valid = false;
   }
 
-  /* VRAM page-table counters are kept independent from system RAM. */
-  used = 0;
-  free_mb = 0;
-  total = 0;
-  s.vram_valid =
-      Get_Page_Table_Stats(kVmSystem, kPageTableVram, &used, &free_mb, &total) &&
-      total > 0 && used >= 0 && used <= total;
-  if (s.vram_valid) {
-    s.vram_used_mb = used;
-    s.vram_total_mb = total;
+  int used = 0, free_mb = 0, total = 0;
+  if (g_settings.overlay_ram) {
+    s.ram_valid = Get_Page_Table_Stats(kVmSystem, kPageTableRam, &used, &free_mb,
+                                       &total) &&
+                  total > 0;
+    if (s.ram_valid) {
+      s.ram_used_mb = used;
+      s.ram_total_mb = total;
+    }
+
+    /* VRAM page-table counters are kept independent from system RAM. */
+    used = 0;
+    free_mb = 0;
+    total = 0;
+    s.vram_valid =
+        Get_Page_Table_Stats(kVmSystem, kPageTableVram, &used, &free_mb, &total) &&
+        total > 0 && used >= 0 && used <= total;
+    if (s.vram_valid) {
+      s.vram_used_mb = used;
+      s.vram_total_mb = total;
+    }
+  } else {
+    s.ram_valid = false;
+    s.vram_valid = false;
   }
 
   /* Console IPv4 is sampled independently from hardware telemetry. */
@@ -736,6 +766,7 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
 
   /* Fan duty is an independent optional libkernel_sys symbol. */
   static int fan_failing = 0;
+  if (g_settings.overlay_fan) {
   uint16_t fan_duty = 0;
   uint64_t fan_chassis = 0;
   int fan_rc = -1;
@@ -750,12 +781,16 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
     s.fan_duty_pct =
         static_cast<int>((static_cast<uint32_t>(fan_duty) * 100u + 512u) / 1024u);
   }
+  } else {
+    s.fan_valid = false;
+  }
 
   /* 0x70 bytes of u32: eight rails × (power mW, voltage mV, current mA);
    * rail 0 is the GPU core. Decoding follows ps5-hwinfo, so the raw words
    * are logged once for a check on the console. */
   static bool power_logged = false;
   static int power_failing = 0;
+  if (g_settings.overlay_gpu || g_settings.overlay_soc_power) {
   constexpr int kPowerWords = 0x70 / 4;
   /* The record size is community-sourced; the buffer is oversized so a
    * larger firmware record cannot overrun the shell's stack. */
@@ -789,6 +824,14 @@ void sample_system(unsigned int idle_tid[kCpuCores], int& current_bank) {
   } else if (!power_logged) {
     power_logged = true;
     LOG_INFO("sceKernelGetSocPowerConsumption not resolved; GPU power hidden");
+  }
+  if (!g_settings.overlay_gpu)
+    s.power_valid = false;
+  if (!g_settings.overlay_soc_power)
+    s.soc_power_valid = false;
+  } else {
+    s.power_valid = false;
+    s.soc_power_valid = false;
   }
 #if defined(PS5_OVERLAY_PERF_DIAGNOSTICS)
   onion::overlay::perf::record_system_sample(
