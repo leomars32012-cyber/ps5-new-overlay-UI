@@ -76,6 +76,8 @@ constexpr int kInjectMaxFailures = 1;
  * shortcut: fixed guesses, retune if console logs show earlier is safe. */
 constexpr time_t kBootSettleSec = 120;
 constexpr time_t kShellUiSettleSec = 10;
+/* Require the same active BigApp process across three one-second polls. */
+constexpr unsigned kGameStableSamples = 3;
 /* A ShellUI that dies this soon after an inject (before or after the overlay
  * reported ready) counts as crashed by us. kMaxShellUiCrashes in a row stops
  * injecting for the session: a restarted ShellUI has a new pid, so the
@@ -217,6 +219,63 @@ bool wait_shellui_ready(pid_t pid) {
   return true;
 }
 
+/*
+ * Resolve the unique main process belonging to the foreground BigApp.
+ * A single observation is not enough: wait for the same PID and process
+ * start generation across three controller polls before touching ShellUI.
+ */
+bool stable_game_process_ready() {
+  static pid_t candidate_pid = -1;
+  static int candidate_appid = -1;
+  static uint64_t candidate_generation = 0;
+  static unsigned candidate_samples = 0;
+  static bool ready_reported = false;
+
+  onion_bigapp_process_t candidate{};
+  const int lookup_rc = onion_resolve_running_bigapp(&candidate);
+  if (lookup_rc != 0 || candidate.pid <= 1) {
+    if (candidate_pid > 1 && ready_reported) {
+      LOG_INFO("fps-monitor: active game process is no longer stable; "
+               "renderer injection paused");
+    }
+    candidate_pid = -1;
+    candidate_appid = -1;
+    candidate_generation = 0;
+    candidate_samples = 0;
+    ready_reported = false;
+    return false;
+  }
+
+  const bool identity_changed =
+      candidate.pid != candidate_pid ||
+      candidate.appid != candidate_appid ||
+      candidate.session_generation != candidate_generation;
+  if (identity_changed) {
+    candidate_pid = candidate.pid;
+    candidate_appid = candidate.appid;
+    candidate_generation = candidate.session_generation;
+    candidate_samples = 1;
+    ready_reported = false;
+    LOG_INFO("fps-monitor: active BigApp candidate pid=%d appid=%d name=%s; "
+             "waiting for %u stable samples",
+             static_cast<int>(candidate.pid), candidate.appid,
+             candidate.process_name,
+             kGameStableSamples);
+  } else if (candidate_samples < kGameStableSamples) {
+    ++candidate_samples;
+  }
+
+  if (candidate_samples >= kGameStableSamples && !ready_reported) {
+    ready_reported = true;
+    LOG_INFO("fps-monitor: active BigApp stable pid=%d appid=%d name=%s; "
+             "renderer injection allowed",
+             static_cast<int>(candidate.pid), candidate.appid,
+             candidate.process_name);
+  }
+
+  return candidate_samples >= kGameStableSamples;
+}
+
 void ensure_overlay(onion::ToolboxInject &injector) {
   const DaemonPowerState power_state = daemon_power_state_get();
   if (daemon_power_state_is_sleeping(power_state) ||
@@ -272,6 +331,9 @@ void ensure_overlay(onion::ToolboxInject &injector) {
   static pid_t failed_pid = -1;
   static int failures = 0;
   if (pid == failed_pid && failures >= kInjectMaxFailures)
+    return;
+  /* Never inject the renderer on the home screen or an unstable app launch. */
+  if (!stable_game_process_ready())
     return;
   if (!wait_shellui_ready(pid))
     return;
