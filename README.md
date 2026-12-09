@@ -1,6 +1,6 @@
 # PS5 FPS Monitor Overlay
 
-<sub>Latest published release: `v1.0.16-beta.15`. The frame-generation FPS and Safe Mode changes are merged after that release and await the next tagged build.</sub>
+<sub>Next release: `v1.0.16-beta.16` — adds stable active-game readiness before ShellUI injection, plus the previously merged frame-generation FPS and Safe Mode work.</sub>
 
 A native in-game performance HUD for jailbroken PlayStation 5 consoles. The shipped payload is based on **[rawalakshay/fps-monitor-panel](https://github.com/rawalakshay/fps-monitor-panel)**. The upstream implementation is the active product foundation; this repository retains its source, build system, settings app, license and notices under `upstream/fps-monitor-panel/`.
 
@@ -18,7 +18,7 @@ The upstream monitoring pipeline provides:
 - FPS and frame-time history charts, a stability indicator, session statistics, and hitch/stall detection.
 - A 7.5-second frame-time graph.
 - Detail modes: `minimal`, `compact`, `panel`, and `full`.
-- Themes: `classic`, `mono`, `aurora`, and `vice`.
+- Themes: `classic`, `mono`, `aurora`, `vice`, `emerald`, `sunset`, `arctic`, `crimson`, and `gold`.
 
 ### Frame-generation FPS detection and Safe Mode
 
@@ -154,17 +154,22 @@ The imported implementation is pinned by `upstream/FPS_MONITOR_PANEL_UPSTREAM_CO
 - `OnRender_Hook()` drives periodic sampling/render work and calls `overlay_reload_settings()`.
 - `overlay_reload_settings()` reloads settings when the configuration file's modification time changes; `load_settings()` applies the new settings and layout.
 
-## Injection supervision and crash accounting
+## Startup readiness and injection supervision
 
-The host watchdog records an injection attempt against the exact ShellUI PID that is actually targeted. The dispatch timestamp and PID are captured immediately before the injector is invoked, rather than when an attempt is merely being prepared.
+The host watchdog now requires a stable active game process before it dispatches the ShellUI renderer injection. This avoids touching the ShellUI renderer while the console is still at the home screen or while a game session is changing.
 
-A subsequent ShellUI crash is attributed to that injection only when:
-- The crashed ShellUI PID matches the PID recorded at injection dispatch.
-- The crash timestamp falls within the configured crash-attribution window after dispatch.
+The readiness sequence is deliberately conservative:
 
-This prevents a ShellUI PID replacement that occurs before the injector is dispatched from being incorrectly counted as an injection-related crash. The change is limited to attempt/crash accounting and PID-specific diagnostics; it does not change injection mechanics, retry limits, renderer readiness semantics or add a renderer heartbeat.
+1. Wait for the existing 120-second boot settle period and the existing ShellUI settle period.
+2. Resolve the unique foreground BigApp main process.
+3. Require the same process PID, app ID and process-start generation across **three consecutive one-second observations**.
+4. Wait for the existing ShellUI trophy SPRX readiness checks.
+5. Revalidate that the same game process is still active after the ShellUI readiness wait.
+6. Only then dispatch the overlay ELF into the current ShellUI PID.
 
-**Validation for this change:** host tests and both PS5 payload build variants passed in [GitHub Actions run #140](https://github.com/leomars32012-cyber/ps5-new-overlay-UI/actions/runs/45685890130). The standard payload from that run was also reported working in a normal on-console startup/injection test. This is a successful smoke test, not exhaustive validation of crash recovery or every firmware.
+If the game closes, becomes ambiguous, or changes identity during readiness, the candidate is reset and injection is deferred. This gate does not add a game-process hook, sampler, thread or renderer heartbeat. Existing injection retry limits, ShellUI readiness checks and PID-specific crash accounting remain in place.
+
+**On-console validation:** after this change, the user reported successful startup and overlay injection across multiple full console restarts. The supplied log shows the candidate being observed, the stable-game gate opening, the ShellUI module starting, Mono attaching, the game scene resolving, the hook installing and the overlay reaching its online state. This is positive repeated smoke-test evidence, not proof for every firmware or every startup condition.
 
 ## Build and tests
 
@@ -202,18 +207,13 @@ Other supported script options include `--debug`, `--jobs N` and `--build-dir DI
 upstream/fps-monitor-panel/build/bin/fps-monitor.elf
 ```
 
-GitHub Actions runs the host tests, builds the standard payload and optional HUD-diagnostics payload, generates SHA-256 checksums, and uploads both ELF variants plus `config.ini.example`. The release job publishes a prerelease for a pushed `v*` tag or when the workflow is manually dispatched with `create_release=true`. The release assets currently include the standard `fps-monitor.elf`, `SHA256SUMS.txt`, and `config.ini.example`; the diagnostics ELF remains available in the workflow artifact.
-
-## Injection watchdog behavior
-
-The active host watchdog checks ShellUI identity/readiness before dispatching injection. Injection crash accounting is PID-specific: the dispatch PID and timestamp are recorded immediately before the injector is called, and a later ShellUI crash is attributed to that attempt only when it belongs to the same PID and falls inside the existing crash window. A pre-dispatch PID replacement is therefore not counted as an injection crash. This change does not increase retry limits, alter the injection mechanism, or add renderer-heartbeat verification.
-
-The tested standard payload from the PID-accounting change was confirmed working during normal startup/injection on a PS5. CI validation covers host tests and both payload builds; it is not a substitute for firmware-specific runtime testing.
+GitHub Actions runs the host tests, builds the standard payload and optional HUD-diagnostics payload, generates SHA-256 checksums, and uploads both ELF variants plus `config.ini.example`. A tagged or manually dispatched release publishes `fps-monitor.elf`, `fps-monitor-perf.elf`, `SHA256SUMS.txt`, and `config.ini.example`. The diagnostics variant is intended for profiling/debugging, not as the default everyday payload.
 
 ## Validation status and known limitations
 
 - Host tests cover the portable settings and scene-building logic; they do not execute ShellUI or firmware kernel APIs.
-- The frame-generation FPS path has passed host formula tests and user-reported hardware checks with PS5-MVFG and LPZ-Framegen. Safe Mode has passed CI and a user-reported PS5 smoke test; this is not exhaustive compatibility or kernel-panic testing.
+- The frame-generation FPS path has passed host formula tests and user-reported hardware checks with PS5-MVFG and LPZ-Framegen. Safe Mode has passed CI and user-reported PS5 smoke testing; this is not exhaustive compatibility or kernel-panic testing.
+- The active-game readiness gate has passed CI and repeated user-reported full-restart smoke tests. It delays ShellUI injection until the same foreground game process is observed consistently; it does not prove that every possible ShellUI lifecycle race is eliminated.
 - A successful PS5 cross-build proves compilation/linking, not that a metric's kernel symbol, sensor selector, units or interpretation is valid on every firmware.
 - GPU temperature is the SoC sensor-0 value currently displayed in the GPU section.
 - GPU power is the GPU core rail and must not be described as GPU utilization.
