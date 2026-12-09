@@ -70,7 +70,7 @@ Layout illustrations; the numbers are examples.
 
 <img src="docs/ui/ui-strip.png" alt="Compact strip: 60 FPS, frame time, AVG, LOW, MAX frame time, a mini frame-time chart, CPU and GPU" width="100%">
 
-**Themes** (`theme=`): classic, mono, aurora and vice.
+**Themes** (`theme=`): classic, mono, aurora, vice, emerald, sunset, arctic, crimson and gold.
 
 <img src="docs/ui/ui-themes.png" alt="Four theme swatches: classic blue, mono white, aurora cyan with an edge bar, vice pink with a pink and orange top bar" width="100%">
 
@@ -89,7 +89,7 @@ Layout illustrations; the numbers are examples.
 
 **Requirements:** a jailbroken PS5 that runs payloads through an ELF loader, and a way to send an ELF to it over the network (for example `nc` or any payload sender).
 
-1. Download the latest `fps-monitor` ELF from [Releases](https://github.com/rawalakshay/fps-monitor-panel/releases/latest).
+1. Download the latest `fps-monitor` ELF from [Releases](https://github.com/leomars32012-cyber/ps5-new-overlay-UI/releases/latest).
 2. Send it to the console's ELF loader. A `[FPS Monitor] started` notification confirms it is running, followed by `[FPS Monitor] Settings: http://<ps5-ip>:1994` with the address of the [settings web app](#settings-web-app).
 3. Start a game. The panel appears in the top-left corner.
 
