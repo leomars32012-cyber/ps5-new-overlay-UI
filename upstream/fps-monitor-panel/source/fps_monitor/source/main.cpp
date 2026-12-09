@@ -224,7 +224,7 @@ bool wait_shellui_ready(pid_t pid) {
  * A single observation is not enough: wait for the same PID and process
  * start generation across three controller polls before touching ShellUI.
  */
-bool stable_game_process_ready() {
+bool stable_game_process_ready(bool count_observation = true) {
   static pid_t candidate_pid = -1;
   static int candidate_appid = -1;
   static uint64_t candidate_generation = 0;
@@ -261,7 +261,7 @@ bool stable_game_process_ready() {
              static_cast<int>(candidate.pid), candidate.appid,
              candidate.process_name,
              kGameStableSamples);
-  } else if (candidate_samples < kGameStableSamples) {
+  } else if (count_observation && candidate_samples < kGameStableSamples) {
     ++candidate_samples;
   }
 
@@ -337,6 +337,12 @@ void ensure_overlay(onion::ToolboxInject &injector) {
     return;
   if (!wait_shellui_ready(pid))
     return;
+  /* The SPRX wait can take time; revalidate the same game without counting
+   * another stability sample before dispatching the remote injection. */
+  if (!stable_game_process_ready(false)) {
+    LOG_INFO("fps-monitor: active game changed while waiting for ShellUI readiness; injection deferred");
+    return;
+  }
 
   LOG_INFO("fps-monitor: preparing overlay injection pid=%d",
            static_cast<int>(pid));
