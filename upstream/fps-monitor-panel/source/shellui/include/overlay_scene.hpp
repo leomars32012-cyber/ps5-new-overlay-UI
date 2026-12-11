@@ -1882,7 +1882,7 @@ inline Scene build_panel(const Options &opt, const Readings &r,
     y += ch + m.chart_gap;
     if (opt.show_lag) {
       const std::string lag = r.lag_hitches_per_min >= 0.0f
-          ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + "/min"
+          ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + " Hitches/min"
           : std::string("LAG ") + kDash;
       b.text("id_osc_lag", x0, iw, y, ch, lag,
              r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
