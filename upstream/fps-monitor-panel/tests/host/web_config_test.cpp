@@ -47,7 +47,7 @@ int main() {
   assert(valid_value(*find_key("show_gpu_clock"), "false"));
   assert(valid_value(*find_key("show_ssd_temp"), "true"));
   assert(valid_value(*find_key("show_soc_power"), "true"));
-          "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate\"}");
+  assert(valid_value(*find_key("metrics_order"),
                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate"));
   assert(!valid_value(*find_key("metrics_order"), "cpu,gpu"));
   assert(!valid_value(*find_key("metrics_order"),
