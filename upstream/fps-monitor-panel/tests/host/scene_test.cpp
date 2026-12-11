@@ -515,7 +515,7 @@ static void check_helpers() {
   {
     FrameTimeline timeline;
     timeline.push(1, 0, 1000000000ull);
-    timeline.push(1, 1000, 1033333333ull);
+    timeline.push(1, 1000, 1016666666ull);
     timeline.push(1, 2000, 1166666666ull);
     CHECK(near(timeline.max_frame_ms(kLagWindowNs), 133.333f, 0.1f),
           "timeline worst frame over rolling lag window");
