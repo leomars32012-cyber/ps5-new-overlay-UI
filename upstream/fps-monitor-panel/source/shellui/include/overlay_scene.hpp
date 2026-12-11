@@ -1690,15 +1690,15 @@ inline Scene build_compact(const Options &opt, const Readings &r,
       r.render_counter_source == 1 ? "AGC" :
       r.render_counter_source == 2 ? "GLOBAL" :
       r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-  if (opt.show_render_rate) {
+  if (opt.show_render_rate && r.render_rate_valid) {
     cell("render_rate", render_source,
-         r.render_rate_valid ? fmt("%.1f", r.render_rate_hz) : kDash,
+         fmt("%.1f", r.render_rate_hz),
          kText, {"888.8"}, "Hz", kLabel, {"Hz"});
     x += vg;
   }
-  if (opt.show_scanout_rate) {
+  if (opt.show_scanout_rate && r.scanout_rate_valid) {
     cell("scanout_rate", "SCANOUT",
-         r.scanout_rate_valid ? fmt("%.1f", r.scanout_rate_hz) : kDash,
+         fmt("%.1f", r.scanout_rate_hz),
          kText, {"888.8"}, "Hz", kLabel, {"Hz"});
     x += vg;
   }
@@ -1956,18 +1956,16 @@ inline Scene build_panel(const Options &opt, const Readings &r,
         r.render_counter_source == 1 ? "AGC" :
         r.render_counter_source == 2 ? "GLOBAL" :
         r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-    if (opt.show_render_rate) {
-      const std::string render = r.render_rate_valid
-          ? render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz"
-          : render_source + " " + kDash;
+    if (opt.show_render_rate && r.render_rate_valid) {
+      const std::string render =
+          render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz";
       b.text("id_osc_render_rate", x0, iw, y, ch, render,
              kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
     }
-    if (opt.show_scanout_rate) {
-      const std::string scanout = r.scanout_rate_valid
-          ? "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz"
-          : std::string("SCANOUT ") + kDash;
+    if (opt.show_scanout_rate && r.scanout_rate_valid) {
+      const std::string scanout =
+          "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz";
       b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
              kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
