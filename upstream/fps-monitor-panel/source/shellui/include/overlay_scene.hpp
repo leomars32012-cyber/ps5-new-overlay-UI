@@ -2160,7 +2160,7 @@ inline Scene build_panel(const Options &opt, const Readings &r,
   }
 
   if (opt.show_system)
-    y = system_block(b, m, x0, iw, y, r.sys, opt);
+    y = system_block(b, m, x0, iw, y, r, opt);
   y = watermark(b, m, x0, iw, y);
 
   return finish(opt, std::move(content), m.panel_w, y + m.pad_y);
