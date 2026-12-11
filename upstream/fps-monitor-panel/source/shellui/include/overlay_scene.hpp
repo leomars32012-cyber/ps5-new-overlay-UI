@@ -1669,56 +1669,6 @@ inline Scene build_compact(const Options &opt, const Readings &r,
        ok ? fps_value_color(fps_state(r.fps_low, target)) : kText, {"888.8"},
        "", kLabel, {});
   x += vg;
-  /* Frame-pacing cells follow their saved order. Hidden or unavailable
-   * metrics retain their position without consuming layout space. */
-  const std::string render_source =
-      r.render_counter_source == 1 ? "AGC" :
-      r.render_counter_source == 2 ? "GLOBAL" :
-      r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-  std::array<int, kFrameMetricCount> frame_order = opt.frame_metric_order;
-  normalize_frame_metric_order(frame_order);
-  for (int metric : frame_order) {
-    switch (metric) {
-    case kFrameMetricLag:
-      if (opt.show_lag) {
-        const bool valid = ok && r.lag_hitches_per_min >= 0.0f;
-        cell("lag", "LAG", valid ? fmt("%.0f", r.lag_hitches_per_min) : kDash,
-             valid && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
-             {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
-        x += vg;
-      }
-      break;
-    case kFrameMetricWorst:
-      if (opt.show_worst_frame) {
-        const bool valid = ok && r.worst_frame_ms >= 0.0f;
-        cell("worst_frame", "WORST FRAME", valid ? fmt_ms(r.worst_frame_ms) : kDash,
-             valid && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
-             {"888.8"}, "ms", kLabel, {"ms"});
-        x += vg;
-      } else if (!opt.show_lag) {
-        const bool valid = ok && r.frame_ms_max >= 0.0f;
-        cell("mx", "MAX", valid ? fmt_ms(r.frame_ms_max) : kDash,
-             valid && is_hitch(r.frame_ms_max, target) ? kBad : kText,
-             {"888.8"}, "ms", kLabel, {"ms"});
-        x += vg;
-      }
-      break;
-    case kFrameMetricRender:
-      if (opt.show_render_rate && r.render_rate_valid) {
-        cell("render_rate", render_source, fmt("%.1f", r.render_rate_hz),
-             kText, {"888.8"}, "Hz", kLabel, {"Hz"});
-        x += vg;
-      }
-      break;
-    case kFrameMetricScanout:
-      if (opt.show_scanout_rate && r.scanout_rate_valid) {
-        cell("scanout_rate", "SCANOUT", fmt("%.1f", r.scanout_rate_hz),
-             kText, {"888.8"}, "Hz", kLabel, {"Hz"});
-        x += vg;
-      }
-      break;
-    }
-  }
   sep("id_osc_sep1");
 
   /* Mini frame-time chart, 0 .. 3× target. */
@@ -1744,9 +1694,10 @@ inline Scene build_compact(const Options &opt, const Readings &r,
       }
     };
     const bool visible[kSystemMetricCount] = {
-        opt.show_cpu,       opt.show_gpu,       opt.show_memory,
-        opt.show_fan_duty,  opt.show_ip_address, opt.show_cpu_clock,
-        opt.show_gpu_clock, opt.show_ssd_temp,  opt.show_soc_power};
+        opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
+        opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
+        opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
+        opt.show_worst_frame, opt.show_render_rate, opt.show_scanout_rate};
     std::array<int, kSystemMetricCount> order = opt.system_order;
     normalize_system_metric_order(order);
     for (int metric : order) {
@@ -1806,6 +1757,34 @@ inline Scene build_compact(const Options &opt, const Readings &r,
         cell("ssocpwr", "SOC PWR",
              s.soc_power_valid ? fmt_watts(s.soc_power_w) : kDash, kText,
              {"999 W"}, "", kLabel, {});
+        break;
+      case kSystemLag: {
+        const bool valid = ok && r.lag_hitches_per_min >= 0.0f;
+        cell("lag", "LAG", valid ? fmt("%.0f", r.lag_hitches_per_min) : kDash,
+             valid && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
+             {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
+        break;
+      }
+      case kSystemWorstFrame: {
+        const bool valid = ok && r.worst_frame_ms >= 0.0f;
+        cell("worst_frame", "WORST FRAME", valid ? fmt_ms(r.worst_frame_ms) : kDash,
+             valid && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
+             {"888.8"}, "ms", kLabel, {"ms"});
+        break;
+      }
+      case kSystemRenderRate: {
+        if (!r.render_rate_valid) break;
+        const std::string source = r.render_counter_source == 1 ? "AGC" :
+            r.render_counter_source == 2 ? "GLOBAL" :
+            r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+        cell("render_rate", source, fmt("%.1f", r.render_rate_hz),
+             kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+        break;
+      }
+      case kSystemScanoutRate:
+        if (r.scanout_rate_valid)
+          cell("scanout_rate", "SCANOUT", fmt("%.1f", r.scanout_rate_hz),
+               kText, {"888.8"}, "Hz", kLabel, {"Hz"});
         break;
       default:
         break;
