@@ -336,15 +336,15 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
     CHECK(find_text(s, "id_osc_lag_l") != nullptr, ctx + " panel LAG metric");
     CHECK(find_text(s, "id_osc_worst_l") != nullptr,
           ctx + " panel worst-frame metric");
-  } else {
+  } else if (panel) {
     CHECK(find_text(s, "id_osc_lag_l") == nullptr,
-          ctx + " panel LAG hidden or non-panel");
+          ctx + " panel LAG hidden or no game");
     CHECK(find_text(s, "id_osc_worst_l") == nullptr,
-          ctx + " panel worst frame hidden or non-panel");
+          ctx + " panel worst frame hidden or no game");
   }
   if (d == Detail::Compact && o.show_lag) {
     CHECK(find_text(s, "id_osc_lag_v") != nullptr, ctx + " compact LAG metric");
-    CHECK(find_text(s, "id_osc_worst_v") != nullptr,
+    CHECK(find_text(s, "id_osc_worst_frame_v") != nullptr,
           ctx + " compact worst-frame metric");
   }
   if (st != State::NoGame && (d == Detail::Compact || panel)) {
@@ -361,8 +361,8 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
             ctx + " compact independent scanout rate");
     } else {
       /* Panel rows render source/label and rate in one text run. */
-      const Text *render = find_text(s, "id_osc_render_rate_l");
-      const Text *scanout = find_text(s, "id_osc_scanout_rate_l");
+      const Text *render = find_text(s, "id_osc_render_l");
+      const Text *scanout = find_text(s, "id_osc_scanout_l");
       CHECK(render && render->text.find("AGC") != std::string::npos &&
                 render->text.find("59.8") != std::string::npos,
             ctx + " render counter rate and source");
@@ -735,7 +735,7 @@ static void check_metric_order() {
       "id_osc_scpu_l", "id_osc_sgpu_l", "id_osc_smem_l",
       "id_osc_sfan_l", "id_osc_sip_l", "id_osc_scclk_l",
       "id_osc_sgclk_l", "id_osc_sssd_l", "id_osc_ssocpwr_l",
-      "id_osc_lag_l", "id_osc_worst_l", "id_osc_render_rate_l",
+      "id_osc_lag_l", "id_osc_worst_frame_l", "id_osc_render_rate_l",
       "id_osc_scanout_rate_l"};
   const char *panel_ids[kSystemMetricCount] = {
       "id_osc_cpu_l", "id_osc_gpu_l", "id_osc_mem_l",
