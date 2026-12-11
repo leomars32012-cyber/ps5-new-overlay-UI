@@ -175,7 +175,8 @@ int main() {
          "\"show_render_rate\":true,\"show_scanout_rate\":true,\"show_cpu\":true,"
          "\"show_gpu\":true,\"show_memory\":true,"
          "\"show_ip_address\":false,\"show_fan_duty\":false,\"show_cpu_clock\":true,\"show_gpu_clock\":true,\"show_ssd_temp\":true,\"show_soc_power\":true,"
-                         "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power\"}");
+                         "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power\","
+          "\"frame_metrics_order\":\"lag,worst_frame,render_rate,scanout_rate\"}");
 
   std::puts("web_config_test: ok");
   return 0;
