@@ -105,6 +105,8 @@ static Fixture make(State st) {
     r.fps = 60.0f;
     r.frame_ms = 16.7f;
     r.frame_ms_max = 17.4f;
+    r.lag_hitches_per_min = 0.0f;
+    r.worst_frame_ms = 17.4f;
     r.fps_avg = 59.9f;
     r.fps_low = 58.2f;
     for (int i = 0; i < kFpsBars; ++i)
@@ -123,6 +125,8 @@ static Fixture make(State st) {
   r.fps = 38.0f;
   r.frame_ms = 26.3f;
   r.frame_ms_max = 240.0f;
+  r.lag_hitches_per_min = 2.0f;
+  r.worst_frame_ms = 240.0f;
   r.fps_avg = 52.4f;
   r.fps_low = 31.0f;
   for (int i = 0; i < kFpsBars; ++i) {
@@ -323,6 +327,21 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
   /* HITCH badge: panel only, only while a frame is that long. */
   const bool hitch = find_text(s, "id_osc_hitch") != nullptr;
   CHECK(hitch == (panel && st == State::Drop), ctx + " hitch badge");
+  if (panel && o.show_lag) {
+    CHECK(find_text(s, "id_osc_lag") != nullptr, ctx + " panel LAG metric");
+    CHECK(find_text(s, "id_osc_worst_frame") != nullptr,
+          ctx + " panel worst-frame metric");
+  } else {
+    CHECK(find_text(s, "id_osc_lag") == nullptr,
+          ctx + " panel LAG hidden or non-panel");
+    CHECK(find_text(s, "id_osc_worst_frame") == nullptr,
+          ctx + " panel worst frame hidden or non-panel");
+  }
+  if (d == Detail::Compact && o.show_lag) {
+    CHECK(find_text(s, "id_osc_lag_v") != nullptr, ctx + " compact LAG metric");
+    CHECK(find_text(s, "id_osc_worst_frame_v") != nullptr,
+          ctx + " compact worst-frame metric");
+  }
 
   /* Frame graph: 70 % wide, centred, 24 px off the far edge. */
   const Rect *gbg = find_rect(s, "id_osc_graph_bg");
@@ -491,6 +510,33 @@ static void check_helpers() {
   CHECK(overflow_picks({50, 49}, 50.0f, 4).empty(), "overflow strictly over");
   CHECK(overflow_picks(v, 50.0f, 0).empty() && overflow_picks({}, 0.0f, 4).empty(),
         "overflow none");
+
+  /* FrameTimeline hitch counting: a completed long frame is one event. */
+  {
+    FrameTimeline timeline;
+    timeline.push(1, 0, 1000000000ull);
+    timeline.push(1, 1000, 1033333333ull);
+    timeline.push(1, 2000, 1166666666ull);
+    CHECK(near(timeline.max_frame_ms(kLagWindowNs), 133.333f, 0.1f),
+          "timeline worst frame over rolling lag window");
+    CHECK(near(timeline.hitches_per_min(kLagWindowNs, 60), 360.0f, 1.0f),
+          "timeline counts a completed hitch once per minute window");
+  }
+  /* An in-progress stall is counted once, then remains one event after the
+   * first frame completes; the counter must not double-count the transition. */
+  {
+    FrameTimeline timeline;
+    timeline.push(1, 0, 1000000000ull);
+    timeline.push(1, 0, 1033333333ull);
+    timeline.push(1, 0, 1150000000ull);
+    CHECK(near(timeline.hitches_per_min(kLagWindowNs, 60), 400.0f, 1.0f),
+          "timeline counts ongoing stall once");
+    timeline.push(1, 1000, 1166666666ull);
+    CHECK(near(timeline.max_frame_ms(kLagWindowNs), 166.666f, 0.1f),
+          "timeline charges stall to first completed frame");
+    CHECK(near(timeline.hitches_per_min(kLagWindowNs, 60), 360.0f, 2.0f),
+          "timeline does not double-count completed stall");
+  }
 
   /* Small helpers the panel relies on. */
   CHECK(std::string(platform_label("CUSA00001")) == "PS4" &&
