@@ -1409,7 +1409,7 @@ inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
       opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
       opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
       opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
-      opt.show_worst_frame, opt.show_render_rate && r.render_rate_valid,
+      opt.show_worst_frame && ok, opt.show_render_rate && r.render_rate_valid,
       opt.show_scanout_rate && r.scanout_rate_valid};
   std::array<int, kSystemMetricCount> order = opt.system_order;
   normalize_system_metric_order(order);
@@ -1738,7 +1738,7 @@ inline Scene build_compact(const Options &opt, const Readings &r,
         opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
         opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
         opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
-        opt.show_worst_frame, opt.show_render_rate && r.render_rate_valid,
+        opt.show_worst_frame && ok, opt.show_render_rate && r.render_rate_valid,
         opt.show_scanout_rate && r.scanout_rate_valid};
     std::array<int, kSystemMetricCount> order = opt.system_order;
     normalize_system_metric_order(order);
