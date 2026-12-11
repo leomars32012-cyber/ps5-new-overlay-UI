@@ -360,13 +360,14 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
                 scanout_value->text.find("60.0") != std::string::npos,
             ctx + " compact independent scanout rate");
     } else {
-      /* Panel rows render source/label and rate in one text run. */
-      const Text *render = find_text(s, "id_osc_render_l");
-      const Text *scanout = find_text(s, "id_osc_scanout_l");
-      CHECK(render && render->text.find("AGC") != std::string::npos &&
-                render->text.find("59.8") != std::string::npos,
+      /* Panel rows use separate label and value text nodes. */
+      const Text *render_label = find_text(s, "id_osc_render_l");
+      const Text *render_value = find_text(s, "id_osc_render_v");
+      const Text *scanout_value = find_text(s, "id_osc_scanout_v");
+      CHECK(render_label && render_label->text.find("AGC") != std::string::npos &&
+                render_value && render_value->text.find("59.8") != std::string::npos,
             ctx + " render counter rate and source");
-      CHECK(scanout && scanout->text.find("60.0") != std::string::npos,
+      CHECK(scanout_value && scanout_value->text.find("60.0") != std::string::npos,
             ctx + " independent scanout rate");
     }
   }
