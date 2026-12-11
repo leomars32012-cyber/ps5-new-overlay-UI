@@ -18,7 +18,7 @@ struct KeySpec {
   bool quoted;                            // JSON string (else bool/number)
 };
 
-/* The 24 [overlay] keys the web app edits, in JSON order. */
+/* The 25 [overlay] keys the web app edits, in JSON order. */
 inline constexpr std::array<std::string_view, 9> kSystemMetricNames = {
     "cpu", "gpu", "memory", "fan", "ip", "cpu_clock", "gpu_clock",
     "ssd_temp", "soc_power"};
@@ -43,7 +43,7 @@ inline bool valid_system_order(std::string_view value) {
   }
 }
 
-inline constexpr std::array<KeySpec, 24> kKeys = {{
+inline constexpr std::array<KeySpec, 25> kKeys = {{
     {"enabled", {"true", "false"}, false},
     {"edge", {"top", "bottom"}, true},
     {"align", {"left", "center", "right"}, true},
@@ -58,6 +58,7 @@ inline constexpr std::array<KeySpec, 24> kKeys = {{
     {"frame_graph_opacity", {"0", "40", "65", "85"}, false},
     {"margin", {"0", "5", "10", "20"}, false},
     {"show_fps", {"true", "false"}, false},
+    {"show_lag", {"true", "false"}, false},
     {"show_cpu", {"true", "false"}, false},
     {"show_gpu", {"true", "false"}, false},
     {"show_memory", {"true", "false"}, false},
@@ -320,8 +321,8 @@ inline std::string apply_updates(std::string_view ini, const Updates &updates) {
   return out;
 }
 
-/* {"enabled":true,...} from the 24 values in kKeys order. */
-inline std::string config_json(const std::array<std::string_view, 24> &values) {
+/* {"enabled":true,...} from the 25 values in kKeys order. */
+inline std::string config_json(const std::array<std::string_view, 25> &values) {
   std::string out = "{";
   for (std::size_t i = 0; i < kKeys.size(); ++i) {
     out += (i ? ",\"" : "\"") + std::string(kKeys[i].name) + "\":";
