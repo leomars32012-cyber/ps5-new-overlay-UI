@@ -69,7 +69,7 @@ int main() {
          u[1].first == "show_fan_duty" && u[2].first == "show_lag");
   assert(parse_updates("enabled=false&theme=vice", u).empty());
   assert(u.size() == 2 && u[0].first == "enabled" && u[1].second == "vice");
-  assert(parse_updates("metrics_order=soc_power%2Cssd_temp%2Cgpu_clock%2Ccpu_clock%2Cip%2Cfan%2Cmemory%2Cgpu%2Ccpu", u).empty());
+  assert(parse_updates("metrics_order=scanout_rate%2Crender_rate%2Cworst_frame%2Clag%2Csoc_power%2Cssd_temp%2Cgpu_clock%2Ccpu_clock%2Cip%2Cfan%2Cmemory%2Cgpu%2Ccpu", u).empty());
   assert(u.size() == 1 && u[0].first == "metrics_order");
   assert(parse_updates("metrics_order=cpu%2Cgpu", u) ==
          "invalid value for metrics_order");
