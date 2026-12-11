@@ -544,6 +544,13 @@ static void check_helpers() {
             is_lag_hitch(66.7f, 30) && !is_lag_hitch(24.9f, 60) &&
             is_lag_hitch(25.0f, 60),
         "is_lag_hitch 1.5x threshold and inclusive boundary");
+
+  /* Raw counter intervals remain independent and are converted to Hz. */
+  CHECK(near(counter_rate_hz(60, 1000000000ull), 60.0f, 0.001f) &&
+            near(counter_rate_hz(120, 1000000000ull), 120.0f, 0.001f) &&
+            near(counter_rate_hz(0, 1000000000ull), 0.0f, 0.001f) &&
+            counter_rate_hz(1, 0) < 0.0f,
+        "counter_rate_hz handles render, scanout, zero delta and invalid interval");
   CHECK(!is_hitch(50.0f, 30) && is_hitch(100.5f, 30),
         "LAG threshold does not change legacy HITCH threshold");
   {
