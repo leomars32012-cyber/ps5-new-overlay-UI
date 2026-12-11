@@ -30,7 +30,8 @@ font_size=medium
 # detail picks how much the monitor shows: an FPS pill, one compact
 # strip, or a corner panel (full is currently the same as panel). The panel
 # shows FPS with AVG / LOW over the last 10 s, the frame time (with a red
-# HITCH value for frames over 100 ms), a session row, the FPS and frame-time
+# HITCH value for frames over 100 ms), rolling LAG and WORST FRAME metrics,
+# a session row, the FPS and frame-time
 # charts, a stability bar and the system row.
 # Available values: minimal, compact, panel, full
 detail=panel
@@ -51,6 +52,11 @@ fps_pill=false
 # only in the compact strip).
 # Available values: true, false
 system=true
+# show_lag displays detected hitches per minute and the worst frame over
+# the rolling 60-second window. The estimate uses the existing FPS timeline;
+# no game injection or additional high-frequency sampling is used.
+# Available values: true, false (default: true)
+show_lag=true
 # Independent hardware telemetry visibility switches.
 show_cpu_clock=true
 show_gpu_clock=true
