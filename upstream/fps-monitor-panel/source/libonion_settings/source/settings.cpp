@@ -1100,7 +1100,7 @@ std::string settings_serialize(const Settings &in) {
   b += "# show_lag displays rolling hitch rate and worst frame over 60 seconds.\n";
   b += "# Available values: true, false\n";
   b += "show_lag=" + bool_text(in.overlay_lag) + "\n";
-  b += "# framegen_safe_mode disables AGC process-memory sampling for PS5-native titles.\n"
+  b += "# framegen_safe_mode disables AGC process-memory sampling for PS5-native titles.\n";
   b += "# FPS then comes from the existing /dev/dce scanout sampler only.\n";
   b += "# Available values: true, false\n";
   b += "framegen_safe_mode=" + bool_text(in.overlay_framegen_safe_mode) + "\n";
