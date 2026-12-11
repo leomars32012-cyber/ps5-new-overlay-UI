@@ -36,6 +36,8 @@ int main() {
     assert(valid_value(*find_key("theme"), theme));
   assert(!valid_value(*find_key("theme"), "neon"));
   assert(find_key("show_ip_address"));
+  assert(valid_value(*find_key("show_lag"), "true"));
+  assert(valid_value(*find_key("show_lag"), "false"));
   assert(valid_value(*find_key("show_fan_duty"), "true"));
   assert(!valid_value(*find_key("show_fan_duty"), "yes"));
   assert(valid_value(*find_key("show_cpu_clock"), "true"));
@@ -58,9 +60,9 @@ int main() {
   assert(!form_decode("%zz", s));
 
   Updates u;
-  assert(parse_updates("show_cpu=false&show_fan_duty=true", u).empty());
-  assert(u.size() == 2 && u[0].first == "show_cpu" &&
-         u[1].first == "show_fan_duty");
+  assert(parse_updates("show_cpu=false&show_fan_duty=true&show_lag=false", u).empty());
+  assert(u.size() == 3 && u[0].first == "show_cpu" &&
+         u[1].first == "show_fan_duty" && u[2].first == "show_lag");
   assert(parse_updates("enabled=false&theme=vice", u).empty());
   assert(u.size() == 2 && u[0].first == "enabled" && u[1].second == "vice");
   assert(parse_updates("metrics_order=soc_power%2Cssd_temp%2Cgpu_clock%2Ccpu_clock%2Cip%2Cfan%2Cmemory%2Cgpu%2Ccpu", u).empty());
@@ -152,14 +154,14 @@ int main() {
   /* JSON */
   assert(config_json({"true", "top", "left", "medium", "panel", "85",
                       "classic", "false", "false", "true", "true", "85",
-                      "20", "true", "true", "true", "true", "false",
+                      "20", "true", "true", "true", "true", "true", "false",
                       "false", "true", "true", "true", "true",
                       "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power"}) ==
          "{\"enabled\":true,\"edge\":\"top\",\"align\":\"left\","
          "\"font_size\":\"medium\",\"detail\":\"panel\",\"opacity\":85,"
          "\"theme\":\"classic\",\"brand\":false,\"fps_pill\":false,"
          "\"system\":true,\"frame_graph\":true,\"frame_graph_opacity\":85,"
-         "\"margin\":20,\"show_fps\":true,\"show_cpu\":true,"
+         "\"margin\":20,\"show_fps\":true,\"show_lag\":true,\"show_cpu\":true,"
          "\"show_gpu\":true,\"show_memory\":true,"
          "\"show_ip_address\":false,\"show_fan_duty\":false,\"show_cpu_clock\":true,\"show_gpu_clock\":true,\"show_ssd_temp\":true,\"show_soc_power\":true,"
                          "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power\"}");
