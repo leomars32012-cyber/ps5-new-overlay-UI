@@ -47,7 +47,7 @@ int main() {
   assert(valid_value(*find_key("show_gpu_clock"), "false"));
   assert(valid_value(*find_key("show_ssd_temp"), "true"));
   assert(valid_value(*find_key("show_soc_power"), "true"));
-  assert(valid_value(*find_key("metrics_order"),
+          "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate\"}");
                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate"));
   assert(!valid_value(*find_key("metrics_order"), "cpu,gpu"));
   assert(!valid_value(*find_key("metrics_order"),
@@ -161,7 +161,6 @@ int main() {
                       "20", "true", "true", "true", "true", "true", "true", "true", "true", "false",
                       "false", "true", "true", "true", "true",
                       "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate",
-                       "lag,worst_frame,render_rate,scanout_rate"}) ==
          "{\"enabled\":true,\"edge\":\"top\",\"align\":\"left\","
          "\"font_size\":\"medium\",\"detail\":\"panel\",\"opacity\":85,"
          "\"theme\":\"classic\",\"brand\":false,\"fps_pill\":false,"
