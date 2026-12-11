@@ -1675,6 +1675,21 @@ inline Scene build_compact(const Options &opt, const Readings &r,
          mx && is_hitch(r.frame_ms_max, target) ? kBad : kText, {"888.8"}, "ms",
          kLabel, {"ms"});
   }
+  /* Counter rates are independent: render submissions are not scanout. */
+  if (r.render_rate_valid || r.scanout_rate_valid) {
+    x += vg;
+    const std::string render_source =
+        r.render_counter_source == 1 ? "AGC" :
+        r.render_counter_source == 2 ? "GLOBAL" :
+        r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+    cell("render_rate", render_source,
+         r.render_rate_valid ? fmt("%.1f", r.render_rate_hz) : kDash,
+         kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+    x += vg;
+    cell("scanout_rate", "SCANOUT",
+         r.scanout_rate_valid ? fmt("%.1f", r.scanout_rate_hz) : kDash,
+         kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+  }
   sep("id_osc_sep1");
 
   /* Mini frame-time chart, 0 .. 3× target. */
@@ -1921,6 +1936,24 @@ inline Scene build_panel(const Options &opt, const Readings &r,
       b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
              is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
              kWeightValue, TextAlign::Left, m.ft_pt);
+      y += ch + m.chart_gap;
+    }
+    if (r.render_rate_valid || r.scanout_rate_valid) {
+      const std::string render_source =
+          r.render_counter_source == 1 ? "AGC" :
+          r.render_counter_source == 2 ? "GLOBAL" :
+          r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+      const std::string render = r.render_rate_valid
+          ? render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz"
+          : render_source + " " + kDash;
+      const std::string scanout = r.scanout_rate_valid
+          ? "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz"
+          : std::string("SCANOUT ") + kDash;
+      b.text("id_osc_render_rate", x0, iw, y, ch, render,
+             kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
+      y += ch + m.chart_gap;
+      b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
+             kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
     }
   }
