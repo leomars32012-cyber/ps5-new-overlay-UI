@@ -1408,8 +1408,9 @@ inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
   const bool visible[kSystemMetricCount] = {
       opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
       opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
-      opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
-      opt.show_worst_frame && r.fps_valid, opt.show_render_rate && r.render_rate_valid,
+      opt.show_ssd_temp, opt.show_soc_power,
+      opt.show_lag && r.fps_valid && r.lag_hitches_per_min >= 0.0f,
+      opt.show_worst_frame && r.fps_valid && r.worst_frame_ms >= 0.0f, opt.show_render_rate && r.render_rate_valid,
       opt.show_scanout_rate && r.scanout_rate_valid};
   std::array<int, kSystemMetricCount> order = opt.system_order;
   normalize_system_metric_order(order);
@@ -1737,8 +1738,9 @@ inline Scene build_compact(const Options &opt, const Readings &r,
     const bool visible[kSystemMetricCount] = {
         opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
         opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
-        opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
-        opt.show_worst_frame && ok, opt.show_render_rate && r.render_rate_valid,
+        opt.show_ssd_temp, opt.show_soc_power,
+        opt.show_lag && ok && r.lag_hitches_per_min >= 0.0f,
+        opt.show_worst_frame && ok && r.worst_frame_ms >= 0.0f, opt.show_render_rate && r.render_rate_valid,
         opt.show_scanout_rate && r.scanout_rate_valid};
     std::array<int, kSystemMetricCount> order = opt.system_order;
     normalize_system_metric_order(order);
