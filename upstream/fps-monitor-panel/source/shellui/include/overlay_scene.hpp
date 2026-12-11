@@ -429,7 +429,8 @@ inline constexpr int kLongBars = 225;
 
 /** Windows the numbers are measured over. */
 inline constexpr uint64_t kFpsWindowNs = 500000000ull;    /* FPS, frame time */
-inline constexpr uint64_t kMaxWindowNs = 1000000000ull;   /* frame-time MAX */
+inline constexpr uint64_t kMaxWindowNs = 1000000000ull;   /* legacy MAX */
+inline constexpr uint64_t kLagWindowNs = 60000000000ull;  /* LAG, WORST FRAME */
 inline constexpr uint64_t kStatsWindowNs = 10000000000ull; /* AVG, LOW */
 
 /**
@@ -485,7 +486,7 @@ private:
  */
 class FrameTimeline {
 public:
-  static constexpr int kCap = 720; /* > 20 s of 33 ms publishes */
+  static constexpr int kCap = 2048; /* > 60 s of 33 ms publishes */
 
   struct Span {
     uint64_t end_ns = 0;
@@ -579,6 +580,26 @@ public:
     if (stall_ns_ > 0)
       worst = std::max(worst, static_cast<float>(stall_ns_ / 1e6));
     return worst;
+  }
+
+  /** Detected hitch events per minute over the available part of the window.
+   *  Each qualifying span counts once; this is an estimate because spans
+   *  average frames within a publish. An ongoing stall counts once after it
+   *  crosses the hitch threshold. < 0 when there is no usable history. */
+  float hitches_per_min(uint64_t window_ns, int target) const {
+    double observed_ns = 0.0;
+    uint64_t hitches = 0;
+    for_window(window_ns, [&](const Span &s) {
+      observed_ns += static_cast<double>(s.dur_ns);
+      if (s.frames > 0.0f && is_hitch(s.frame_ms, target))
+        ++hitches;
+    });
+    if (stall_ns_ > 0 && is_hitch(static_cast<float>(stall_ns_ / 1e6), target))
+      ++hitches;
+    if (!(observed_ns > 0.0))
+      return -1.0f;
+    return static_cast<float>(static_cast<double>(hitches) * 60000000000.0 /
+                              observed_ns);
   }
 
   /**
@@ -688,6 +709,10 @@ struct Readings {
   float frame_ms = 0.0f;
   /** Longest frame in the last 1 s, ms; < 0 = unknown. */
   float frame_ms_max = -1.0f;
+  /** Detected hitches per minute over the rolling 60 s window. */
+  float lag_hitches_per_min = -1.0f;
+  /** Longest frame (including an ongoing stall) over the rolling 60 s, ms. */
+  float worst_frame_ms = -1.0f;
   /** Frames ÷ time over the last 10 s. */
   float fps_avg = 0.0f;
   /** Slowest-1% frame rate over the last 10 s. */
@@ -769,6 +794,8 @@ struct Options {
   bool show_system = true;
   /** Independent metric visibility switches; show_system remains the master. */
   bool show_fps = true;
+  /** Show the LAG rate and rolling 60 s worst-frame metric. */
+  bool show_lag = true;
   bool show_cpu = true;
   bool show_gpu = true;
   bool show_memory = true;
@@ -920,6 +947,10 @@ inline Readings sanitized(const Readings &in) {
                 ok(r.frame_ms) && r.fps > 0.0f;
   if (!ok(r.frame_ms_max))
     r.frame_ms_max = -1.0f;
+  if (!ok(r.lag_hitches_per_min))
+    r.lag_hitches_per_min = -1.0f;
+  if (!ok(r.worst_frame_ms))
+    r.worst_frame_ms = -1.0f;
   if (r.fps_target <= 0)
     r.fps_target = 60;
   SystemReadings &s = r.sys;
@@ -1600,10 +1631,23 @@ inline Scene build_compact(const Options &opt, const Readings &r,
        ok ? fps_value_color(fps_state(r.fps_low, target)) : kText, {"888.8"},
        "", kLabel, {});
   x += vg;
-  const bool mx = ok && r.frame_ms_max >= 0.0f;
-  cell("mx", "MAX", mx ? fmt_ms(r.frame_ms_max) : kDash,
-       mx && is_hitch(r.frame_ms_max, target) ? kBad : kText, {"888.8"}, "ms",
-       kLabel, {"ms"});
+  if (opt.show_lag) {
+    const bool lag = ok && r.lag_hitches_per_min >= 0.0f;
+    cell("lag", "LAG", lag ? fmt("%.0f", r.lag_hitches_per_min) : kDash,
+         lag && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
+         {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
+    x += vg;
+    const bool worst = ok && r.worst_frame_ms >= 0.0f;
+    cell("worst_frame", "WORST FRAME",
+         worst ? fmt_ms(r.worst_frame_ms) : kDash,
+         worst && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
+         {"888.8"}, "ms", kLabel, {"ms"});
+  } else {
+    const bool mx = ok && r.frame_ms_max >= 0.0f;
+    cell("mx", "MAX", mx ? fmt_ms(r.frame_ms_max) : kDash,
+         mx && is_hitch(r.frame_ms_max, target) ? kBad : kText, {"888.8"}, "ms",
+         kLabel, {"ms"});
+  }
   sep("id_osc_sep1");
 
   /* Mini frame-time chart, 0 .. 3× target. */
@@ -1831,10 +1875,25 @@ inline Scene build_panel(const Options &opt, const Readings &r,
     x += advance(v, m.ft_pt) + ug;
     b.text("id_osc_fr_u", x, Builder::left_w("ms", m.label_pt), y, ch, "ms",
            kLabel, m.label_pt, kWeightLabel, TextAlign::Left, m.ft_pt);
-    if (is_hitch(r.frame_ms_max, target))
+    if (opt.show_lag) {
+      const std::string lag = r.lag_hitches_per_min >= 0.0f
+          ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + "/min"
+          : "LAG " + kDash;
+      b.text("id_osc_lag", x0 + iw * 0.5f, iw * 0.5f, y, ch, lag,
+             r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
+             kWeightValue, TextAlign::Right, m.ft_pt);
+      y += ch + m.chart_gap;
+      const std::string worst = r.worst_frame_ms >= 0.0f
+          ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
+          : "WORST FRAME " + kDash;
+      b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
+             is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
+             kWeightValue, TextAlign::Left, m.ft_pt);
+    } else if (is_hitch(r.frame_ms_max, target)) {
       b.text("id_osc_hitch", x0 + iw * 0.5f, iw * 0.5f, y, ch,
              "HITCH " + fmt("%.0f", std::min(r.frame_ms_max, 99999.0f)) + " ms", kBad, m.label_pt,
              kWeightValue, TextAlign::Right, m.ft_pt);
+    }
     y += ch + m.chart_gap;
   }
 
