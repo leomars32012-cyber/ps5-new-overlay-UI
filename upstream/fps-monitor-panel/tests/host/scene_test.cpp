@@ -99,6 +99,11 @@ static Fixture make(State st) {
   if (st == State::NoGame)
     return f;
 
+  r.render_rate_valid = true;
+  r.render_rate_hz = 59.8f;
+  r.render_counter_source = 1;
+  r.scanout_rate_valid = true;
+  r.scanout_rate_hz = 60.0f;
   r.fps_valid = true;
   r.low_per_frame = true;
   if (st == State::Locked) {
@@ -341,6 +346,19 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
     CHECK(find_text(s, "id_osc_lag_v") != nullptr, ctx + " compact LAG metric");
     CHECK(find_text(s, "id_osc_worst_frame_v") != nullptr,
           ctx + " compact worst-frame metric");
+  }
+  if (st != State::NoGame && (d == Detail::Compact || panel)) {
+    const Text *render = find_text(s, d == Detail::Compact
+                                      ? "id_osc_render_rate_v"
+                                      : "id_osc_render_rate");
+    const Text *scanout = find_text(s, d == Detail::Compact
+                                       ? "id_osc_scanout_rate_v"
+                                       : "id_osc_scanout_rate");
+    CHECK(render && render->text.find("AGC") != std::string::npos &&
+              render->text.find("59.8") != std::string::npos,
+          ctx + " render counter rate and source");
+    CHECK(scanout && scanout->text.find("60.0") != std::string::npos,
+          ctx + " independent scanout rate");
   }
 
   /* Frame graph: 70 % wide, centred, 24 px off the far edge. */
