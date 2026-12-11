@@ -333,18 +333,18 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
   const bool hitch = find_text(s, "id_osc_hitch") != nullptr;
   CHECK(hitch == (panel && st == State::Drop), ctx + " hitch badge");
   if (panel && st != State::NoGame && o.show_lag) {
-    CHECK(find_text(s, "id_osc_lag") != nullptr, ctx + " panel LAG metric");
-    CHECK(find_text(s, "id_osc_worst_frame") != nullptr,
+    CHECK(find_text(s, "id_osc_lag_l") != nullptr, ctx + " panel LAG metric");
+    CHECK(find_text(s, "id_osc_worst_l") != nullptr,
           ctx + " panel worst-frame metric");
   } else {
-    CHECK(find_text(s, "id_osc_lag") == nullptr,
+    CHECK(find_text(s, "id_osc_lag_l") == nullptr,
           ctx + " panel LAG hidden or non-panel");
-    CHECK(find_text(s, "id_osc_worst_frame") == nullptr,
+    CHECK(find_text(s, "id_osc_worst_l") == nullptr,
           ctx + " panel worst frame hidden or non-panel");
   }
   if (d == Detail::Compact && o.show_lag) {
     CHECK(find_text(s, "id_osc_lag_v") != nullptr, ctx + " compact LAG metric");
-    CHECK(find_text(s, "id_osc_worst_frame_v") != nullptr,
+    CHECK(find_text(s, "id_osc_worst_v") != nullptr,
           ctx + " compact worst-frame metric");
   }
   if (st != State::NoGame && (d == Detail::Compact || panel)) {
@@ -361,8 +361,8 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
             ctx + " compact independent scanout rate");
     } else {
       /* Panel rows render source/label and rate in one text run. */
-      const Text *render = find_text(s, "id_osc_render_rate");
-      const Text *scanout = find_text(s, "id_osc_scanout_rate");
+      const Text *render = find_text(s, "id_osc_render_rate_l");
+      const Text *scanout = find_text(s, "id_osc_scanout_rate_l");
       CHECK(render && render->text.find("AGC") != std::string::npos &&
                 render->text.find("59.8") != std::string::npos,
             ctx + " render counter rate and source");
@@ -728,16 +728,21 @@ static bool appears_before(const Text *a, const Text *b) {
 static void check_metric_order() {
   const Fixture f = make(State::Locked);
   const std::array<int, kSystemMetricCount> reversed = {
+      kSystemScanoutRate, kSystemRenderRate, kSystemWorstFrame, kSystemLag,
       kSystemSocPower, kSystemSsdTemp, kSystemGpuClock, kSystemCpuClock,
       kSystemIp, kSystemFan, kSystemMemory, kSystemGpu, kSystemCpu};
   const char *compact_ids[kSystemMetricCount] = {
       "id_osc_scpu_l", "id_osc_sgpu_l", "id_osc_smem_l",
       "id_osc_sfan_l", "id_osc_sip_l", "id_osc_scclk_l",
-      "id_osc_sgclk_l", "id_osc_sssd_l", "id_osc_ssocpwr_l"};
+      "id_osc_sgclk_l", "id_osc_sssd_l", "id_osc_ssocpwr_l",
+      "id_osc_lag_l", "id_osc_worst_l", "id_osc_render_rate_l",
+      "id_osc_scanout_rate_l"};
   const char *panel_ids[kSystemMetricCount] = {
       "id_osc_cpu_l", "id_osc_gpu_l", "id_osc_mem_l",
       "id_osc_fan_l", "id_osc_ip_l", "id_osc_cclk_l",
-      "id_osc_gclk_l", "id_osc_ssd_l", "id_osc_socpwr_l"};
+      "id_osc_gclk_l", "id_osc_ssd_l", "id_osc_socpwr_l",
+      "id_osc_lag_l", "id_osc_worst_l", "id_osc_render_l",
+      "id_osc_scanout_l"};
 
   Options compact = options(Detail::Compact, Theme::Classic);
   compact.show_fan_duty = true;
@@ -880,13 +885,13 @@ static void check_metric_visibility() {
   o.show_render_rate = false;
   o.show_scanout_rate = true;
   const Scene independent = build_scene(o, f.r, f.h);
-  CHECK(find_text(independent, "id_osc_lag") == nullptr,
+  CHECK(find_text(independent, "id_osc_lag_l") == nullptr,
         "LAG can be hidden independently");
-  CHECK(find_text(independent, "id_osc_worst_frame") != nullptr,
+  CHECK(find_text(independent, "id_osc_worst_l") != nullptr,
         "worst frame remains visible when LAG is hidden");
-  CHECK(find_text(independent, "id_osc_render_rate") == nullptr,
+  CHECK(find_text(independent, "id_osc_render_rate_l") == nullptr,
         "render rate can be hidden independently");
-  CHECK(find_text(independent, "id_osc_scanout_rate") != nullptr,
+  CHECK(find_text(independent, "id_osc_scanout_rate_l") != nullptr,
         "scanout remains visible when render rate is hidden");
 }
 
