@@ -163,9 +163,9 @@ inline constexpr int kOverlayMetricMemory = 3;
 inline constexpr int kOverlayMetricIp = 4;
 inline constexpr int kOverlayMetricFan = 5;
 
-/* Independent system metrics in the standalone FPS monitor. This order is
- * separate from overlay.order, which belongs to the legacy six-slot bar. */
-inline constexpr int kOverlaySystemMetricCount = 9;
+/* Unified metric ordering for the standalone FPS monitor. Values are
+ * shared with overlay_scene.hpp and cover hardware + frame-pacing metrics. */
+inline constexpr int kOverlaySystemMetricCount = 13;
 inline constexpr int kOverlaySystemMetricCpu = 0;
 inline constexpr int kOverlaySystemMetricGpu = 1;
 inline constexpr int kOverlaySystemMetricMemory = 2;
@@ -175,117 +175,63 @@ inline constexpr int kOverlaySystemMetricCpuClock = 5;
 inline constexpr int kOverlaySystemMetricGpuClock = 6;
 inline constexpr int kOverlaySystemMetricSsdTemp = 7;
 inline constexpr int kOverlaySystemMetricSocPower = 8;
+inline constexpr int kOverlaySystemMetricLag = 9;
+inline constexpr int kOverlaySystemMetricWorstFrame = 10;
+inline constexpr int kOverlaySystemMetricRenderRate = 11;
+inline constexpr int kOverlaySystemMetricScanoutRate = 12;
 inline constexpr std::array<int, kOverlaySystemMetricCount>
     kOverlaySystemOrderDefault = {
         kOverlaySystemMetricCpu, kOverlaySystemMetricGpu,
         kOverlaySystemMetricMemory, kOverlaySystemMetricFan,
         kOverlaySystemMetricIp, kOverlaySystemMetricCpuClock,
         kOverlaySystemMetricGpuClock, kOverlaySystemMetricSsdTemp,
-        kOverlaySystemMetricSocPower};
+        kOverlaySystemMetricSocPower, kOverlaySystemMetricLag,
+        kOverlaySystemMetricWorstFrame, kOverlaySystemMetricRenderRate,
+        kOverlaySystemMetricScanoutRate};
 
 inline const char *overlay_system_metric_name(int metric) {
   switch (metric) {
-  case kOverlaySystemMetricGpu:
-    return "gpu";
-  case kOverlaySystemMetricMemory:
-    return "memory";
-  case kOverlaySystemMetricFan:
-    return "fan";
-  case kOverlaySystemMetricIp:
-    return "ip";
-  case kOverlaySystemMetricCpuClock:
-    return "cpu_clock";
-  case kOverlaySystemMetricGpuClock:
-    return "gpu_clock";
-  case kOverlaySystemMetricSsdTemp:
-    return "ssd_temp";
-  case kOverlaySystemMetricSocPower:
-    return "soc_power";
+  case kOverlaySystemMetricGpu: return "gpu";
+  case kOverlaySystemMetricMemory: return "memory";
+  case kOverlaySystemMetricFan: return "fan";
+  case kOverlaySystemMetricIp: return "ip";
+  case kOverlaySystemMetricCpuClock: return "cpu_clock";
+  case kOverlaySystemMetricGpuClock: return "gpu_clock";
+  case kOverlaySystemMetricSsdTemp: return "ssd_temp";
+  case kOverlaySystemMetricSocPower: return "soc_power";
+  case kOverlaySystemMetricLag: return "lag";
+  case kOverlaySystemMetricWorstFrame: return "worst_frame";
+  case kOverlaySystemMetricRenderRate: return "render_rate";
+  case kOverlaySystemMetricScanoutRate: return "scanout_rate";
   case kOverlaySystemMetricCpu:
-  default:
-    return "cpu";
+  default: return "cpu";
   }
 }
-
 inline void overlay_normalize_system_order(
     std::array<int, kOverlaySystemMetricCount> &order) {
   bool seen[kOverlaySystemMetricCount] = {};
   std::array<int, kOverlaySystemMetricCount> out{};
   int n = 0;
   for (int metric : order) {
-    if (metric < 0 || metric >= kOverlaySystemMetricCount || seen[metric])
-      continue;
-    seen[metric] = true;
-    out[n++] = metric;
+    if (metric < 0 || metric >= kOverlaySystemMetricCount || seen[metric]) continue;
+    seen[metric] = true; out[n++] = metric;
   }
-  for (int metric = 0; metric < kOverlaySystemMetricCount; ++metric) {
-    if (seen[metric])
-      continue;
-    out[n++] = metric;
-  }
+  for (int metric = 0; metric < kOverlaySystemMetricCount; ++metric)
+    if (!seen[metric]) out[n++] = metric;
   order = out;
 }
-
 inline std::string overlay_system_order_name(
     const std::array<int, kOverlaySystemMetricCount> &order) {
   auto normalized = order;
   overlay_normalize_system_order(normalized);
   std::string out;
   for (int i = 0; i < kOverlaySystemMetricCount; ++i) {
-    if (i)
-      out += ',';
+    if (i) out += ',';
     out += overlay_system_metric_name(normalized[i]);
   }
   return out;
 }
 
-/* Independent ordering for frame-pacing metrics in the standalone monitor. */
-inline constexpr int kOverlayFrameMetricCount = 4;
-inline constexpr int kOverlayFrameMetricLag = 0;
-inline constexpr int kOverlayFrameMetricWorst = 1;
-inline constexpr int kOverlayFrameMetricRender = 2;
-inline constexpr int kOverlayFrameMetricScanout = 3;
-inline constexpr std::array<int, kOverlayFrameMetricCount>
-    kOverlayFrameMetricOrderDefault = {0, 1, 2, 3};
-inline const char *overlay_frame_metric_name(int metric) {
-  switch (metric) {
-  case kOverlayFrameMetricWorst: return "worst_frame";
-  case kOverlayFrameMetricRender: return "render_rate";
-  case kOverlayFrameMetricScanout: return "scanout_rate";
-  case kOverlayFrameMetricLag:
-  default: return "lag";
-  }
-}
-inline void overlay_normalize_frame_metric_order(
-    std::array<int, kOverlayFrameMetricCount> &order) {
-  bool seen[kOverlayFrameMetricCount] = {};
-  std::array<int, kOverlayFrameMetricCount> out{};
-  int n = 0;
-  for (int metric : order) {
-    if (metric < 0 || metric >= kOverlayFrameMetricCount || seen[metric]) continue;
-    seen[metric] = true; out[n++] = metric;
-  }
-  for (int metric = 0; metric < kOverlayFrameMetricCount; ++metric)
-    if (!seen[metric]) out[n++] = metric;
-  order = out;
-}
-inline std::string overlay_frame_metric_order_name(
-    const std::array<int, kOverlayFrameMetricCount> &order) {
-  auto normalized = order;
-  overlay_normalize_frame_metric_order(normalized);
-  std::string out;
-  for (int i = 0; i < kOverlayFrameMetricCount; ++i) {
-    if (i) out += ',';
-    out += overlay_frame_metric_name(normalized[i]);
-  }
-  return out;
-}
-
-inline constexpr int kOverlayFontSmall = 0;
-inline constexpr int kOverlayFontMedium = 1;
-inline constexpr int kOverlayFontLarge = 2;
-
-/** How much the overlay shows, smallest to largest. */
 inline constexpr int kOverlayDetailMinimal = 0; /* FPS pill only */
 inline constexpr int kOverlayDetailCompact = 1; /* one fitted line */
 inline constexpr int kOverlayDetailPanel = 2;   /* corner panel */
@@ -576,9 +522,6 @@ struct Settings {
   /** Display order of the nine standalone monitor system metrics. */
   std::array<int, kOverlaySystemMetricCount> overlay_metrics_order =
       kOverlaySystemOrderDefault;
-  /** User-selected order for the four frame-pacing metrics. */
-  std::array<int, kOverlayFrameMetricCount> overlay_frame_metrics_order =
-      kOverlayFrameMetricOrderDefault;
   /* Detail-level overlay (fps-monitor only). */
   /** kOverlayDetail*: minimal pill, compact line, panel or full panel. */
   int overlay_detail = kOverlayDetailDefault;
