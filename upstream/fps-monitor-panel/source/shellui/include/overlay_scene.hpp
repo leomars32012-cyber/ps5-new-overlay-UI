@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -372,6 +373,19 @@ inline bool is_hitch(float frame_ms_max, int target) {
 inline bool is_lag_hitch(float frame_ms, int target) {
   const float t = 1000.0f / static_cast<float>(target > 0 ? target : 60);
   return frame_ms >= 1.5f * t;
+}
+
+/** Convert a monotonic counter delta/interval into a rate (events per second).
+ *  Negative means the extension is absent or the interval is unusable. */
+inline float counter_rate_hz(uint64_t delta, uint64_t dt_ns) {
+  if (dt_ns == 0)
+    return -1.0f;
+  const double rate = static_cast<double>(delta) * 1e9 /
+                      static_cast<double>(dt_ns);
+  if (!std::isfinite(rate) || rate < 0.0 ||
+      rate > static_cast<double>(std::numeric_limits<float>::max()))
+    return -1.0f;
+  return static_cast<float>(rate);
 }
 
 /** Indices of the (at most) `max_n` largest values over `limit`, in index
@@ -719,6 +733,13 @@ struct Readings {
   float lag_hitches_per_min = -1.0f;
   /** Longest frame (including an ongoing stall) over the rolling 60 s, ms. */
   float worst_frame_ms = -1.0f;
+  /** Raw render-counter rate (AGC frames or BC flip submissions), Hz. */
+  bool render_rate_valid = false;
+  float render_rate_hz = -1.0f;
+  uint8_t render_counter_source = 0;
+  /** Independent DCE scanout-counter rate, Hz. */
+  bool scanout_rate_valid = false;
+  float scanout_rate_hz = -1.0f;
   /** Frames ÷ time over the last 10 s. */
   float fps_avg = 0.0f;
   /** Slowest-1% frame rate over the last 10 s. */
