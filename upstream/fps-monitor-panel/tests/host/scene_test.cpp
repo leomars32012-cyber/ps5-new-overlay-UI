@@ -846,6 +846,21 @@ static void check_metric_visibility() {
             find_text(master_off, "id_osc_ssd_l") == nullptr &&
             find_text(master_off, "id_osc_socpwr_l") == nullptr,
         "system master hides added hardware metrics");
+
+  o.show_system = true;
+  o.show_lag = false;
+  o.show_worst_frame = true;
+  o.show_render_rate = false;
+  o.show_scanout_rate = true;
+  const Scene independent = build_scene(o, f.r, f.h);
+  CHECK(find_text(independent, "id_osc_lag") == nullptr,
+        "LAG can be hidden independently");
+  CHECK(find_text(independent, "id_osc_worst_frame") != nullptr,
+        "worst frame remains visible when LAG is hidden");
+  CHECK(find_text(independent, "id_osc_render_rate") == nullptr,
+        "render rate can be hidden independently");
+  CHECK(find_text(independent, "id_osc_scanout_rate") != nullptr,
+        "scanout remains visible when render rate is hidden");
 }
 
 int main(int argc, char **argv) {
