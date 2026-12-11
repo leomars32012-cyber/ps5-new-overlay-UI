@@ -164,8 +164,8 @@ int main() {
          "\"font_size\":\"medium\",\"detail\":\"panel\",\"opacity\":85,"
          "\"theme\":\"classic\",\"brand\":false,\"fps_pill\":false,"
          "\"system\":true,\"frame_graph\":true,\"frame_graph_opacity\":85,"
-         "\"margin\":20,\"show_fps\":true,\"show_lag\":true,\"show_worst_frame\":true,
-         \"show_render_rate\":true,\"show_scanout_rate\":true,\"show_cpu\":true,"
+         "\"margin\":20,\"show_fps\":true,\"show_lag\":true,\"show_worst_frame\":true,"
+         "\"show_render_rate\":true,\"show_scanout_rate\":true,\"show_cpu\":true,"
          "\"show_gpu\":true,\"show_memory\":true,"
          "\"show_ip_address\":false,\"show_fan_duty\":false,\"show_cpu_clock\":true,\"show_gpu_clock\":true,\"show_ssd_temp\":true,\"show_soc_power\":true,"
                          "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power\"}");
