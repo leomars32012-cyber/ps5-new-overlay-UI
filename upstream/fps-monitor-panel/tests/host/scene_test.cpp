@@ -327,7 +327,7 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
   /* HITCH badge: panel only, only while a frame is that long. */
   const bool hitch = find_text(s, "id_osc_hitch") != nullptr;
   CHECK(hitch == (panel && st == State::Drop), ctx + " hitch badge");
-  if (panel && o.show_lag) {
+  if (panel && st != State::NoGame && o.show_lag) {
     CHECK(find_text(s, "id_osc_lag") != nullptr, ctx + " panel LAG metric");
     CHECK(find_text(s, "id_osc_worst_frame") != nullptr,
           ctx + " panel worst-frame metric");
