@@ -55,6 +55,10 @@ int main() {
   assert(!valid_value(*find_key("metrics_order"),
                       "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,"));
 
+  assert(valid_value(*find_key("frame_metrics_order"), "scanout_rate,render_rate,worst_frame,lag"));
+  assert(!valid_value(*find_key("frame_metrics_order"), "lag,worst_frame"));
+  assert(!valid_value(*find_key("frame_metrics_order"), "lag,worst_frame,render_rate,render_rate"));
+
   /* form decode */
   std::string s;
   assert(form_decode("a+b%2Fc%2f", s) && s == "a b/c/");
@@ -72,6 +76,8 @@ int main() {
   assert(u.size() == 1 && u[0].first == "metrics_order");
   assert(parse_updates("metrics_order=cpu%2Cgpu", u) ==
          "invalid value for metrics_order");
+  assert(parse_updates("frame_metrics_order=scanout_rate%2Clag%2Cworst_frame%2Crender_rate", u).empty());
+  assert(u.size() == 1 && u[0].first == "frame_metrics_order");
   assert(parse_updates("th%65me=mono", u).empty() && u[0].first == "theme");
   assert(parse_updates("", u) == "empty body");
   assert(parse_updates("enabled", u) == "malformed body");
@@ -159,7 +165,8 @@ int main() {
                       "classic", "false", "false", "true", "true", "85",
                       "20", "true", "true", "true", "true", "true", "true", "true", "true", "false",
                       "false", "true", "true", "true", "true",
-                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power"}) ==
+                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power",
+                       "lag,worst_frame,render_rate,scanout_rate"}) ==
          "{\"enabled\":true,\"edge\":\"top\",\"align\":\"left\","
          "\"font_size\":\"medium\",\"detail\":\"panel\",\"opacity\":85,"
          "\"theme\":\"classic\",\"brand\":false,\"fps_pill\":false,"
