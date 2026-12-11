@@ -38,6 +38,9 @@ int main() {
   assert(find_key("show_ip_address"));
   assert(valid_value(*find_key("show_lag"), "true"));
   assert(valid_value(*find_key("show_lag"), "false"));
+  assert(valid_value(*find_key("show_worst_frame"), "true"));
+  assert(valid_value(*find_key("show_render_rate"), "false"));
+  assert(valid_value(*find_key("show_scanout_rate"), "true"));
   assert(valid_value(*find_key("show_fan_duty"), "true"));
   assert(!valid_value(*find_key("show_fan_duty"), "yes"));
   assert(valid_value(*find_key("show_cpu_clock"), "true"));
@@ -154,7 +157,7 @@ int main() {
   /* JSON */
   assert(config_json({"true", "top", "left", "medium", "panel", "85",
                       "classic", "false", "false", "true", "true", "85",
-                      "20", "true", "true", "true", "true", "true", "false",
+                      "20", "true", "true", "true", "true", "true", "true", "true", "false",
                       "false", "true", "true", "true", "true",
                       "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power"}) ==
          "{\"enabled\":true,\"edge\":\"top\",\"align\":\"left\","
