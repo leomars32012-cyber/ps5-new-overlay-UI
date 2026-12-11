@@ -368,6 +368,12 @@ inline bool is_hitch(float frame_ms_max, int target) {
   return frame_ms_max > std::max(100.0f, 3.0f * t);
 }
 
+/** LAG counter threshold: at least 1.5 × the target frame time. */
+inline bool is_lag_hitch(float frame_ms, int target) {
+  const float t = 1000.0f / static_cast<float>(target > 0 ? target : 60);
+  return frame_ms >= 1.5f * t;
+}
+
 /** Indices of the (at most) `max_n` largest values over `limit`, in index
  *  order; on a tie the older value wins. Frame-graph overflow labels. */
 inline std::vector<int> overflow_picks(const std::vector<float> &v,
@@ -591,10 +597,10 @@ public:
     uint64_t hitches = 0;
     for_window(window_ns, [&](const Span &s) {
       observed_ns += static_cast<double>(s.dur_ns);
-      if (s.frames > 0.0f && is_hitch(s.frame_ms, target))
+      if (s.frames > 0.0f && is_lag_hitch(s.frame_ms, target))
         ++hitches;
     });
-    if (stall_ns_ > 0 && is_hitch(static_cast<float>(stall_ns_ / 1e6), target))
+    if (stall_ns_ > 0 && is_lag_hitch(static_cast<float>(stall_ns_ / 1e6), target))
       ++hitches;
     if (!(observed_ns > 0.0))
       return -1.0f;
