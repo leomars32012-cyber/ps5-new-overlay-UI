@@ -16,6 +16,7 @@ The upstream monitoring pipeline provides:
 - Ten-second AVG and LOW statistics, with the LOW label reflecting whether it is derived from per-frame data.
 - FPS target inference/tracking and good/warning/bad performance states.
 - FPS and frame-time history charts, a stability indicator, session statistics, and hitch/stall detection.
+- **LAG and WORST FRAME**: detected hitches per minute and the longest frame/stall over a rolling 60-second window.
 - A 7.5-second frame-time graph.
 - Detail modes: `minimal`, `compact`, `panel`, and `full`.
 - Themes: `classic`, `mono`, `aurora`, `vice`, `emerald`, `sunset`, `arctic`, `crimson`, and `gold`.
@@ -42,6 +43,17 @@ framegen_safe_mode=true
 
 Safe Mode reduces the overlay's AGC telemetry interaction; it is **not** a universal overlay compatibility switch. The existing ShellUI HUD injection path remains active, so it cannot guarantee freedom from conflicts with another overlay that hooks the same ShellUI lifecycle. PS4 BC hook behavior is unchanged.
 
+### LAG and worst-frame metrics
+
+The overlay derives these two readings from the existing FPS producer and `FrameTimeline`; it does not add a game-process hook, VideoOut hook, high-frequency poller or worker thread.
+
+- **LAG** is the estimated number of detected hitch events per minute, measured over the rolling 60-second history (or the available history while the timeline is warming up).
+- **WORST FRAME** is the longest frame time observed in that same rolling window, including a stall that is still in progress.
+- The existing hitch threshold is unchanged: a frame is flagged when it exceeds `max(100 ms, 3 × target frame time)`.
+- The producer publishes aggregated spans at about 30 Hz, not individual frame timestamps. Each qualifying completed span is counted once, and an ongoing stall is counted once; therefore LAG is an estimated frame-pacing metric, not an exact per-frame hitch count.
+- These values do **not** measure input-to-display latency or physical display response time. They apply to any game for which the existing FPS producer supplies usable frame-count telemetry.
+- The web settings page exposes `overlay.show_lag` (default `true`) to show or hide both readings.
+
 ### System telemetry
 
 The ShellUI sampler independently tracks CPU load and temperature, SoC temperature, GPU core-rail power, system RAM, VRAM, fan duty, CPU/GPU clocks, M.2 SSD temperature, SoC power and the console IPv4 address.
@@ -67,7 +79,7 @@ Each reading carries independent validity state. Failed, unavailable or out-of-r
 
 The settings UI controls overlay enablement, edge, alignment, margin, detail level, theme, text size, background opacity, metric visibility and order, frame-graph visibility/opacity, and the extra FPS pill. The nine independent system metrics can be reordered separately from their visibility state; see [Reorderable system metrics](#reorderable-system-metrics). Settings are stored in the upstream INI configuration.
 
-The ShellUI side checks for configuration changes about once per second and applies updates without requiring the payload to be restarted. If the config file is temporarily missing, the last loaded settings remain active.
+The settings UI includes an independent **LAG and worst-frame visibility** switch. The ShellUI side checks for configuration changes about once per second and applies updates without requiring the payload to be restarted. If the config file is temporarily missing, the last loaded settings remain active.
 
 ### Reorderable system metrics
 
@@ -116,12 +128,12 @@ The imported implementation is pinned by `upstream/FPS_MONITOR_PANEL_UPSTREAM_CO
 |---|---|
 | `source/fps_monitor/source/main.cpp` | Payload entry point, settings policy, ShellUI readiness checks, injection supervision and watchdog |
 | `source/fps_monitor/shellui/main.cpp` | ShellUI module entry point, Mono/ShellUI symbol resolution, game container discovery, render-hook installation and settings reload |
-| `source/fps_monitor/shellui/monitor_overlay.cpp` | FPS/system sampling, `sample_system()`, `scene_render()`, `OnRender_Hook()` |
+| `source/fps_monitor/shellui/monitor_overlay.cpp` | FPS/system sampling, rolling LAG/WORST FRAME derivation, `sample_system()`, `scene_render()`, `OnRender_Hook()` |
 | `source/fps_monitor/source/web_config.hpp` | Settings API schema/helpers, metric-order validation, request parsing and INI updates |
 | `source/fps_monitor/web/index.html` | Settings web UI, live preview, visibility switches, draft/save/discard, metric ordering |
 | `source/libonion_settings/include/onion/settings.hpp` | Settings structure, stable metric IDs, default order, normalization and serialization helper declarations |
 | `source/libonion_settings/source/settings.cpp` | INI parsing, `parse_overlay_system_order()`, settings load/save and serialization |
-| `source/shellui/include/overlay_scene.hpp` | Telemetry/readings types, FPS statistics, scene model, metric visibility and ordering, `build_scene()` |
+| `source/shellui/include/overlay_scene.hpp` | `FrameTimeline`, estimated hitch-rate calculation, 60-second worst-frame window, telemetry/readings types, scene model and `build_scene()` |
 | `source/shellui/src/overlay_scene_renderer.cpp` | Reconciles scene rectangles/text into ShellUI UI2 widgets; `overlay_scene_apply()` and cleanup |
 | `tests/host/scene_test.cpp` | Host-side scene geometry, visibility and metric-order tests |
 | `tests/host/web_config_test.cpp` | Host-side settings API validation, parsing and JSON/config tests |
@@ -187,7 +199,7 @@ bash upstream/fps-monitor-panel/scripts/test.sh
 The script compiles with C++20, `-Wall` and `-Werror`. It runs:
 - `tests/host/web_config_test.cpp` for validation, URL/form decoding, update parsing, configuration updates and JSON serialization.
 - `tests/host/fps_formula_test.cpp` for scanout-ahead selection, normal render-rate preservation, the 1.25× threshold, existing multi-pass behavior and scanout fallback.
-- `tests/host/scene_test.cpp` for scene helpers, metric visibility/order, layouts and generated render cases.
+- `tests/host/scene_test.cpp` for scene helpers, metric visibility/order, rolling hitch-rate and worst-frame calculations, layouts and generated render cases.
 
 Optional SVG/PNG render output (requires `rsvg-convert`):
 ```bash
