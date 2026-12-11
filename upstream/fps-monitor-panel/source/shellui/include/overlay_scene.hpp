@@ -1684,43 +1684,55 @@ inline Scene build_compact(const Options &opt, const Readings &r,
        ok ? fps_value_color(fps_state(r.fps_low, target)) : kText, {"888.8"},
        "", kLabel, {});
   x += vg;
-  if (opt.show_lag) {
-    const bool lag = ok && r.lag_hitches_per_min >= 0.0f;
-    cell("lag", "LAG", lag ? fmt("%.0f", r.lag_hitches_per_min) : kDash,
-         lag && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
-         {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
-    x += vg;
-  }
-  if (opt.show_worst_frame) {
-    const bool worst = ok && r.worst_frame_ms >= 0.0f;
-    cell("worst_frame", "WORST FRAME",
-         worst ? fmt_ms(r.worst_frame_ms) : kDash,
-         worst && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
-         {"888.8"}, "ms", kLabel, {"ms"});
-    x += vg;
-  } else if (!opt.show_lag) {
-    const bool mx = ok && r.frame_ms_max >= 0.0f;
-    cell("mx", "MAX", mx ? fmt_ms(r.frame_ms_max) : kDash,
-         mx && is_hitch(r.frame_ms_max, target) ? kBad : kText, {"888.8"}, "ms",
-         kLabel, {"ms"});
-    x += vg;
-  }
-  /* Counter rates are independent: render submissions are not scanout. */
+  /* Frame-pacing cells follow their saved order. Hidden or unavailable
+   * metrics retain their position without consuming layout space. */
   const std::string render_source =
       r.render_counter_source == 1 ? "AGC" :
       r.render_counter_source == 2 ? "GLOBAL" :
       r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-  if (opt.show_render_rate && r.render_rate_valid) {
-    cell("render_rate", render_source,
-         fmt("%.1f", r.render_rate_hz),
-         kText, {"888.8"}, "Hz", kLabel, {"Hz"});
-    x += vg;
-  }
-  if (opt.show_scanout_rate && r.scanout_rate_valid) {
-    cell("scanout_rate", "SCANOUT",
-         fmt("%.1f", r.scanout_rate_hz),
-         kText, {"888.8"}, "Hz", kLabel, {"Hz"});
-    x += vg;
+  std::array<int, kFrameMetricCount> frame_order = opt.frame_metric_order;
+  normalize_frame_metric_order(frame_order);
+  for (int metric : frame_order) {
+    switch (metric) {
+    case kFrameMetricLag:
+      if (opt.show_lag) {
+        const bool valid = ok && r.lag_hitches_per_min >= 0.0f;
+        cell("lag", "LAG", valid ? fmt("%.0f", r.lag_hitches_per_min) : kDash,
+             valid && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
+             {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
+        x += vg;
+      }
+      break;
+    case kFrameMetricWorst:
+      if (opt.show_worst_frame) {
+        const bool valid = ok && r.worst_frame_ms >= 0.0f;
+        cell("worst_frame", "WORST FRAME", valid ? fmt_ms(r.worst_frame_ms) : kDash,
+             valid && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
+             {"888.8"}, "ms", kLabel, {"ms"});
+        x += vg;
+      } else if (!opt.show_lag) {
+        const bool valid = ok && r.frame_ms_max >= 0.0f;
+        cell("mx", "MAX", valid ? fmt_ms(r.frame_ms_max) : kDash,
+             valid && is_hitch(r.frame_ms_max, target) ? kBad : kText,
+             {"888.8"}, "ms", kLabel, {"ms"});
+        x += vg;
+      }
+      break;
+    case kFrameMetricRender:
+      if (opt.show_render_rate && r.render_rate_valid) {
+        cell("render_rate", render_source, fmt("%.1f", r.render_rate_hz),
+             kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+        x += vg;
+      }
+      break;
+    case kFrameMetricScanout:
+      if (opt.show_scanout_rate && r.scanout_rate_valid) {
+        cell("scanout_rate", "SCANOUT", fmt("%.1f", r.scanout_rate_hz),
+             kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+        x += vg;
+      }
+      break;
+    }
   }
   sep("id_osc_sep1");
 
@@ -1954,41 +1966,53 @@ inline Scene build_panel(const Options &opt, const Readings &r,
              "HITCH " + fmt("%.0f", std::min(r.frame_ms_max, 99999.0f)) + " ms", kBad, m.label_pt,
              kWeightValue, TextAlign::Right, m.ft_pt);
     y += ch + m.chart_gap;
-    if (opt.show_lag) {
-      const std::string lag = r.lag_hitches_per_min >= 0.0f
-          ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + " Hitches/min"
-          : std::string("LAG ") + kDash;
-      b.text("id_osc_lag", x0, iw, y, ch, lag,
-             r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
-             kWeightValue, TextAlign::Left, m.ft_pt);
-      y += ch + m.chart_gap;
-    }
-    if (opt.show_worst_frame) {
-      const std::string worst = r.worst_frame_ms >= 0.0f
-          ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
-          : std::string("WORST FRAME ") + kDash;
-      b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
-             is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
-             kWeightValue, TextAlign::Left, m.ft_pt);
-      y += ch + m.chart_gap;
-    }
     const std::string render_source =
         r.render_counter_source == 1 ? "AGC" :
         r.render_counter_source == 2 ? "GLOBAL" :
         r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-    if (opt.show_render_rate && r.render_rate_valid) {
-      const std::string render =
-          render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz";
-      b.text("id_osc_render_rate", x0, iw, y, ch, render,
-             kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
-      y += ch + m.chart_gap;
-    }
-    if (opt.show_scanout_rate && r.scanout_rate_valid) {
-      const std::string scanout =
-          "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz";
-      b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
-             kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
-      y += ch + m.chart_gap;
+    std::array<int, kFrameMetricCount> frame_order = opt.frame_metric_order;
+    normalize_frame_metric_order(frame_order);
+    for (int metric : frame_order) {
+      switch (metric) {
+      case kFrameMetricLag:
+        if (opt.show_lag) {
+          const std::string lag = r.lag_hitches_per_min >= 0.0f
+              ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + " Hitches/min"
+              : std::string("LAG ") + kDash;
+          b.text("id_osc_lag", x0, iw, y, ch, lag,
+                 r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
+                 kWeightValue, TextAlign::Left, m.ft_pt);
+          y += ch + m.chart_gap;
+        }
+        break;
+      case kFrameMetricWorst:
+        if (opt.show_worst_frame) {
+          const std::string worst = r.worst_frame_ms >= 0.0f
+              ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
+              : std::string("WORST FRAME ") + kDash;
+          b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
+                 is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
+                 kWeightValue, TextAlign::Left, m.ft_pt);
+          y += ch + m.chart_gap;
+        }
+        break;
+      case kFrameMetricRender:
+        if (opt.show_render_rate && r.render_rate_valid) {
+          const std::string render = render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz";
+          b.text("id_osc_render_rate", x0, iw, y, ch, render,
+                 kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
+          y += ch + m.chart_gap;
+        }
+        break;
+      case kFrameMetricScanout:
+        if (opt.show_scanout_rate && r.scanout_rate_valid) {
+          const std::string scanout = "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz";
+          b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
+                 kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
+          y += ch + m.chart_gap;
+        }
+        break;
+      }
     }
   }
 
