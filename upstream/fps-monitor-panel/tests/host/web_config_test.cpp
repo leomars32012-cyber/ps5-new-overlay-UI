@@ -48,16 +48,13 @@ int main() {
   assert(valid_value(*find_key("show_ssd_temp"), "true"));
   assert(valid_value(*find_key("show_soc_power"), "true"));
   assert(valid_value(*find_key("metrics_order"),
-                     "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power"));
+                     "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate"));
   assert(!valid_value(*find_key("metrics_order"), "cpu,gpu"));
   assert(!valid_value(*find_key("metrics_order"),
                       "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,ssd_temp"));
   assert(!valid_value(*find_key("metrics_order"),
-                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,"));
+                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate,"));
 
-  assert(valid_value(*find_key("frame_metrics_order"), "scanout_rate,render_rate,worst_frame,lag"));
-  assert(!valid_value(*find_key("frame_metrics_order"), "lag,worst_frame"));
-  assert(!valid_value(*find_key("frame_metrics_order"), "lag,worst_frame,render_rate,render_rate"));
 
   /* form decode */
   std::string s;
@@ -76,8 +73,6 @@ int main() {
   assert(u.size() == 1 && u[0].first == "metrics_order");
   assert(parse_updates("metrics_order=cpu%2Cgpu", u) ==
          "invalid value for metrics_order");
-  assert(parse_updates("frame_metrics_order=scanout_rate%2Clag%2Cworst_frame%2Crender_rate", u).empty());
-  assert(u.size() == 1 && u[0].first == "frame_metrics_order");
   assert(parse_updates("th%65me=mono", u).empty() && u[0].first == "theme");
   assert(parse_updates("", u) == "empty body");
   assert(parse_updates("enabled", u) == "malformed body");
@@ -165,7 +160,7 @@ int main() {
                       "classic", "false", "false", "true", "true", "85",
                       "20", "true", "true", "true", "true", "true", "true", "true", "true", "false",
                       "false", "true", "true", "true", "true",
-                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power",
+                      "cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate",
                        "lag,worst_frame,render_rate,scanout_rate"}) ==
          "{\"enabled\":true,\"edge\":\"top\",\"align\":\"left\","
          "\"font_size\":\"medium\",\"detail\":\"panel\",\"opacity\":85,"
@@ -175,8 +170,7 @@ int main() {
          "\"show_render_rate\":true,\"show_scanout_rate\":true,\"show_cpu\":true,"
          "\"show_gpu\":true,\"show_memory\":true,"
          "\"show_ip_address\":false,\"show_fan_duty\":false,\"show_cpu_clock\":true,\"show_gpu_clock\":true,\"show_ssd_temp\":true,\"show_soc_power\":true,"
-                         "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power\","
-          "\"frame_metrics_order\":\"lag,worst_frame,render_rate,scanout_rate\"}");
+                         "\"metrics_order\":\"cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate\","
 
   std::puts("web_config_test: ok");
   return 0;
