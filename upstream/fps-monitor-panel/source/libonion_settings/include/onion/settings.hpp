@@ -335,6 +335,10 @@ inline constexpr bool overlay_margin_valid(int px) {
   return false;
 }
 
+inline constexpr int kOverlayFontSmall = 0;
+inline constexpr int kOverlayFontMedium = 1;
+inline constexpr int kOverlayFontLarge = 2;
+
 inline constexpr int kOverlayFontPtSmall = 14;
 inline constexpr int kOverlayFontPtMedium = 18;
 inline constexpr int kOverlayFontPtLarge = 24;
