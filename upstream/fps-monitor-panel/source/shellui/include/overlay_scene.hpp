@@ -1403,12 +1403,13 @@ inline void add_frame_graph(Scene &main, const Options &opt, const Readings &r,
  * instead of squeezing it into the GPU detail. Starts with a hairline rule.
  */
 inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
-                          float y, const SystemReadings &s,
-                          const Options &opt) {
+                          float y, const Readings &r, const Options &opt) {
+  const SystemReadings &s = r.sys;
   const bool visible[kSystemMetricCount] = {
-      opt.show_cpu,       opt.show_gpu,       opt.show_memory,
-      opt.show_fan_duty,  opt.show_ip_address, opt.show_cpu_clock,
-      opt.show_gpu_clock, opt.show_ssd_temp,  opt.show_soc_power};
+      opt.show_cpu, opt.show_gpu, opt.show_memory, opt.show_fan_duty,
+      opt.show_ip_address, opt.show_cpu_clock, opt.show_gpu_clock,
+      opt.show_ssd_temp, opt.show_soc_power, opt.show_lag,
+      opt.show_worst_frame, opt.show_render_rate, opt.show_scanout_rate};
   std::array<int, kSystemMetricCount> order = opt.system_order;
   normalize_system_metric_order(order);
 
@@ -1561,6 +1562,43 @@ inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
       } else {
         id = "socpwr"; label = "SOC POWER";
         value = s.soc_power_valid ? fmt_watts(s.soc_power_w) : kDash;
+      }
+      char label_id[48], value_id[48];
+      std::snprintf(label_id, sizeof(label_id), "id_osc_%s_l", id);
+      std::snprintf(value_id, sizeof(value_id), "id_osc_%s_v", id);
+      heading(label_id, x, label, hy);
+      b.text(value_id, x, w, vy, m.sys_val_h, value, color, m.stat_pt,
+             kWeightValue, TextAlign::Left, m.stat_pt);
+      break;
+    }
+    case kSystemLag:
+    case kSystemWorstFrame:
+    case kSystemRenderRate:
+    case kSystemScanoutRate: {
+      const char *id = "";
+      const char *label = "";
+      std::string value;
+      Rgba color = kText;
+      if (metric == kSystemLag) {
+        id = "lag"; label = "LAG";
+        value = r.lag_hitches_per_min >= 0.0f
+            ? fmt("%.0f HITCHES/MIN", r.lag_hitches_per_min) : kDash;
+        if (r.lag_hitches_per_min >= 1.0f) color = kBad;
+      } else if (metric == kSystemWorstFrame) {
+        id = "worst"; label = "WORST FRAME";
+        value = r.worst_frame_ms >= 0.0f ? fmt("%.1f ms", r.worst_frame_ms) : kDash;
+        if (is_hitch(r.worst_frame_ms, r.fps_target)) color = kBad;
+      } else if (metric == kSystemRenderRate) {
+        if (!r.render_rate_valid) break;
+        id = "render";
+        label = r.render_counter_source == 1 ? "RENDER AGC" :
+            r.render_counter_source == 2 ? "RENDER GLOBAL" :
+            r.render_counter_source == 3 ? "RENDER BC SUBMIT" : "RENDER";
+        value = fmt("%.1f Hz", r.render_rate_hz);
+      } else {
+        if (!r.scanout_rate_valid) break;
+        id = "scanout"; label = "SCANOUT";
+        value = fmt("%.1f Hz", r.scanout_rate_hz);
       }
       char label_id[48], value_id[48];
       std::snprintf(label_id, sizeof(label_id), "id_osc_%s_l", id);
@@ -1862,7 +1900,7 @@ inline Scene build_panel(const Options &opt, const Readings &r,
     }
     /* The system row does not need a game. */
     if (opt.show_system)
-      y = system_block(b, m, x0, iw, y, r.sys, opt);
+      y = system_block(b, m, x0, iw, y, r, opt);
     y = watermark(b, m, x0, iw, y);
     return finish(opt, std::move(content), m.panel_w, y + m.pad_y);
   }
@@ -1930,54 +1968,7 @@ inline Scene build_panel(const Options &opt, const Readings &r,
              "HITCH " + fmt("%.0f", std::min(r.frame_ms_max, 99999.0f)) + " ms", kBad, m.label_pt,
              kWeightValue, TextAlign::Right, m.ft_pt);
     y += ch + m.chart_gap;
-    const std::string render_source =
-        r.render_counter_source == 1 ? "AGC" :
-        r.render_counter_source == 2 ? "GLOBAL" :
-        r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
-    std::array<int, kFrameMetricCount> frame_order = opt.frame_metric_order;
-    normalize_frame_metric_order(frame_order);
-    for (int metric : frame_order) {
-      switch (metric) {
-      case kFrameMetricLag:
-        if (opt.show_lag) {
-          const std::string lag = r.lag_hitches_per_min >= 0.0f
-              ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + " Hitches/min"
-              : std::string("LAG ") + kDash;
-          b.text("id_osc_lag", x0, iw, y, ch, lag,
-                 r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
-                 kWeightValue, TextAlign::Left, m.ft_pt);
-          y += ch + m.chart_gap;
-        }
-        break;
-      case kFrameMetricWorst:
-        if (opt.show_worst_frame) {
-          const std::string worst = r.worst_frame_ms >= 0.0f
-              ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
-              : std::string("WORST FRAME ") + kDash;
-          b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
-                 is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
-                 kWeightValue, TextAlign::Left, m.ft_pt);
-          y += ch + m.chart_gap;
-        }
-        break;
-      case kFrameMetricRender:
-        if (opt.show_render_rate && r.render_rate_valid) {
-          const std::string render = render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz";
-          b.text("id_osc_render_rate", x0, iw, y, ch, render,
-                 kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
-          y += ch + m.chart_gap;
-        }
-        break;
-      case kFrameMetricScanout:
-        if (opt.show_scanout_rate && r.scanout_rate_valid) {
-          const std::string scanout = "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz";
-          b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
-                 kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
-          y += ch + m.chart_gap;
-        }
-        break;
-      }
-    }
+
   }
 
   /* SESSION 4:12 | AVG 59.6 | LOW 52 | BELOW 3% | DROPS 2 */
