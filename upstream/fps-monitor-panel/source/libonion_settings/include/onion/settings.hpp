@@ -505,6 +505,8 @@ struct Settings {
   bool overlay_cpu = true;
   bool overlay_gpu = true;
   bool overlay_fps = true;
+  /** Show the rolling hitch-rate and worst-frame metrics. */
+  bool overlay_lag = true;
   /** Use display scanout only for PS5-native FPS when frame-generation payloads are active. */
   bool overlay_framegen_safe_mode = false;
   bool overlay_ip = false;
