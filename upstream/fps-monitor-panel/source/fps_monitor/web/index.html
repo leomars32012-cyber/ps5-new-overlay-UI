@@ -351,8 +351,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     show_cpu: true, show_gpu: true, show_memory: true,
     show_ip_address: false, show_fan_duty: false,
     show_cpu_clock: true, show_gpu_clock: true, show_ssd_temp: true, show_soc_power: true,
-    metrics_order: 'cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power',
-    frame_metrics_order: 'lag,worst_frame,render_rate,scanout_rate'
+    metrics_order: 'cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate'
   };
   const INI_ORDER = Object.keys(DEFAULTS);
 
@@ -383,12 +382,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     ]},
     { title: 'FPS visibility', items: [
       { key: 'show_fps', label: 'FPS', hint: 'Show the in-game frame-rate metric', type: 'bool' }
-    ]},
-    { title: 'Frame-pacing metrics', items: [
-      { key: 'show_lag', label: 'LAG', hint: 'Show rolling 60-second hitches per minute', type: 'bool' },
-      { key: 'show_worst_frame', label: 'Worst frame', hint: 'Show the longest estimated frame time over the rolling 60-second window', type: 'bool' },
-      { key: 'show_render_rate', label: 'Render rate', hint: 'Show render-counter rate and source when available; hidden in framegen safe mode', type: 'bool' },
-      { key: 'show_scanout_rate', label: 'Scanout rate', hint: 'Show independent DCE display scanout rate when available', type: 'bool' }
     ]},
     { title: 'Panel contents', items: [
       { key: 'system', label: 'System row', hint: 'CPU, GPU and memory under the charts', type: 'bool' },
