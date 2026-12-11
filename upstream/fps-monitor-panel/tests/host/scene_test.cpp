@@ -538,6 +538,23 @@ static void check_helpers() {
           "timeline does not double-count completed stall");
   }
 
+  /* LAG uses >= 1.5 × target frame time, independently of HITCH. */
+  CHECK(!is_lag_hitch(49.9f, 30) && is_lag_hitch(50.0f, 30) &&
+            is_lag_hitch(66.7f, 30) && !is_lag_hitch(24.9f, 60) &&
+            is_lag_hitch(25.0f, 60),
+        "is_lag_hitch 1.5x threshold and inclusive boundary");
+  CHECK(!is_hitch(50.0f, 30) && is_hitch(100.5f, 30),
+        "LAG threshold does not change legacy HITCH threshold");
+  {
+    FrameTimeline timeline;
+    timeline.push(1, 0, 1000000000ull);
+    timeline.push(1, 1000, 1050000000ull);
+    CHECK(near(timeline.max_frame_ms(kLagWindowNs), 50.0f, 0.01f),
+          "30 FPS timeline records a 50 ms frame");
+    CHECK(near(timeline.hitches_per_min(kLagWindowNs, 30), 1200.0f, 1.0f),
+          "30 FPS timeline counts the 50 ms boundary hitch");
+  }
+
   /* Small helpers the panel relies on. */
   CHECK(std::string(platform_label("CUSA00001")) == "PS4" &&
             std::string(platform_label("PPSA00001")) == "PS5" &&
