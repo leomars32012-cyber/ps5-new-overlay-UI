@@ -348,17 +348,27 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
           ctx + " compact worst-frame metric");
   }
   if (st != State::NoGame && (d == Detail::Compact || panel)) {
-    const Text *render = find_text(s, d == Detail::Compact
-                                      ? "id_osc_render_rate_v"
-                                      : "id_osc_render_rate");
-    const Text *scanout = find_text(s, d == Detail::Compact
-                                       ? "id_osc_scanout_rate_v"
-                                       : "id_osc_scanout_rate");
-    CHECK(render && render->text.find("AGC") != std::string::npos &&
-              render->text.find("59.8") != std::string::npos,
-          ctx + " render counter rate and source");
-    CHECK(scanout && scanout->text.find("60.0") != std::string::npos,
-          ctx + " independent scanout rate");
+    if (d == Detail::Compact) {
+      /* Compact cells intentionally split label/source and numeric value. */
+      const Text *render_label = find_text(s, "id_osc_render_rate_l");
+      const Text *render_value = find_text(s, "id_osc_render_rate_v");
+      const Text *scanout_value = find_text(s, "id_osc_scanout_rate_v");
+      CHECK(render_label && render_label->text == "AGC" &&
+                render_value && render_value->text.find("59.8") != std::string::npos,
+            ctx + " compact render counter source and rate");
+      CHECK(scanout_value &&
+                scanout_value->text.find("60.0") != std::string::npos,
+            ctx + " compact independent scanout rate");
+    } else {
+      /* Panel rows render source/label and rate in one text run. */
+      const Text *render = find_text(s, "id_osc_render_rate");
+      const Text *scanout = find_text(s, "id_osc_scanout_rate");
+      CHECK(render && render->text.find("AGC") != std::string::npos &&
+                render->text.find("59.8") != std::string::npos,
+            ctx + " render counter rate and source");
+      CHECK(scanout && scanout->text.find("60.0") != std::string::npos,
+            ctx + " independent scanout rate");
+    }
   }
 
   /* Frame graph: 70 % wide, centred, 24 px off the far edge. */
