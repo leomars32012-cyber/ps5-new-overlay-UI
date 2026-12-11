@@ -821,8 +821,14 @@ struct Options {
   bool show_system = true;
   /** Independent metric visibility switches; show_system remains the master. */
   bool show_fps = true;
-  /** Show the LAG rate and rolling 60 s worst-frame metric. */
+  /** Show rolling 60 s hitch rate. */
   bool show_lag = true;
+  /** Show rolling 60 s worst frame. */
+  bool show_worst_frame = true;
+  /** Show render-counter rate when available. */
+  bool show_render_rate = true;
+  /** Show DCE scanout rate when available. */
+  bool show_scanout_rate = true;
   bool show_cpu = true;
   bool show_gpu = true;
   bool show_memory = true;
@@ -1664,31 +1670,37 @@ inline Scene build_compact(const Options &opt, const Readings &r,
          lag && r.lag_hitches_per_min >= 1.0f ? kBad : kText,
          {"888"}, "Hitches/min", kLabel, {"Hitches/min"});
     x += vg;
+  }
+  if (opt.show_worst_frame) {
     const bool worst = ok && r.worst_frame_ms >= 0.0f;
     cell("worst_frame", "WORST FRAME",
          worst ? fmt_ms(r.worst_frame_ms) : kDash,
          worst && is_hitch(r.worst_frame_ms, target) ? kBad : kText,
          {"888.8"}, "ms", kLabel, {"ms"});
-  } else {
+    x += vg;
+  } else if (!opt.show_lag) {
     const bool mx = ok && r.frame_ms_max >= 0.0f;
     cell("mx", "MAX", mx ? fmt_ms(r.frame_ms_max) : kDash,
          mx && is_hitch(r.frame_ms_max, target) ? kBad : kText, {"888.8"}, "ms",
          kLabel, {"ms"});
+    x += vg;
   }
   /* Counter rates are independent: render submissions are not scanout. */
-  if (r.render_rate_valid || r.scanout_rate_valid) {
-    x += vg;
-    const std::string render_source =
-        r.render_counter_source == 1 ? "AGC" :
-        r.render_counter_source == 2 ? "GLOBAL" :
-        r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+  const std::string render_source =
+      r.render_counter_source == 1 ? "AGC" :
+      r.render_counter_source == 2 ? "GLOBAL" :
+      r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+  if (opt.show_render_rate) {
     cell("render_rate", render_source,
          r.render_rate_valid ? fmt("%.1f", r.render_rate_hz) : kDash,
          kText, {"888.8"}, "Hz", kLabel, {"Hz"});
     x += vg;
+  }
+  if (opt.show_scanout_rate) {
     cell("scanout_rate", "SCANOUT",
          r.scanout_rate_valid ? fmt("%.1f", r.scanout_rate_hz) : kDash,
          kText, {"888.8"}, "Hz", kLabel, {"Hz"});
+    x += vg;
   }
   sep("id_osc_sep1");
 
@@ -1930,6 +1942,8 @@ inline Scene build_panel(const Options &opt, const Readings &r,
              r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
              kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
+    }
+    if (opt.show_worst_frame) {
       const std::string worst = r.worst_frame_ms >= 0.0f
           ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
           : std::string("WORST FRAME ") + kDash;
@@ -1938,20 +1952,22 @@ inline Scene build_panel(const Options &opt, const Readings &r,
              kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
     }
-    if (r.render_rate_valid || r.scanout_rate_valid) {
-      const std::string render_source =
-          r.render_counter_source == 1 ? "AGC" :
-          r.render_counter_source == 2 ? "GLOBAL" :
-          r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+    const std::string render_source =
+        r.render_counter_source == 1 ? "AGC" :
+        r.render_counter_source == 2 ? "GLOBAL" :
+        r.render_counter_source == 3 ? "BC SUBMIT" : "RENDER";
+    if (opt.show_render_rate) {
       const std::string render = r.render_rate_valid
           ? render_source + " " + fmt("%.1f", r.render_rate_hz) + " Hz"
           : render_source + " " + kDash;
-      const std::string scanout = r.scanout_rate_valid
-          ? "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz"
-          : std::string("SCANOUT ") + kDash;
       b.text("id_osc_render_rate", x0, iw, y, ch, render,
              kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
+    }
+    if (opt.show_scanout_rate) {
+      const std::string scanout = r.scanout_rate_valid
+          ? "SCANOUT " + fmt("%.1f", r.scanout_rate_hz) + " Hz"
+          : std::string("SCANOUT ") + kDash;
       b.text("id_osc_scanout_rate", x0, iw, y, ch, scanout,
              kHeading, m.label_pt, kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
