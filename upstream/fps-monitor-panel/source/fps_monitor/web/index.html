@@ -347,7 +347,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     enabled: true, edge: 'top', align: 'left', font_size: 'medium', detail: 'panel',
     opacity: 85, theme: 'classic', fps_pill: false, system: true,
     frame_graph: true, frame_graph_opacity: 85, margin: 20,
-    show_fps: true, show_cpu: true, show_gpu: true, show_memory: true,
+    show_fps: true, show_lag: true, show_cpu: true, show_gpu: true, show_memory: true,
     show_ip_address: false, show_fan_duty: false,
     show_cpu_clock: true, show_gpu_clock: true, show_ssd_temp: true, show_soc_power: true,
     metrics_order: 'cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power'
@@ -381,6 +381,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     ]},
     { title: 'FPS visibility', items: [
       { key: 'show_fps', label: 'FPS', hint: 'Show the in-game frame-rate metric', type: 'bool' }
+    ]},
+    { title: 'Frame-pacing metrics', items: [
+      { key: 'show_lag', label: 'LAG and worst frame', hint: 'Show rolling 60-second hitches per minute and worst frame time', type: 'bool' }
     ]},
     { title: 'Panel contents', items: [
       { key: 'system', label: 'System row', hint: 'CPU, GPU and memory under the charts', type: 'bool' },
@@ -710,7 +713,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   // ---------- Preview ----------
   const fpsHist = Array.from({ length: 48 }, (_, i) => 58 + Math.sin(i / 3) * 1.5 + (i === 30 ? -14 : 0));
   const ftHist = fpsHist.map((f) => 1000 / f);
-  const cur = { fps: 60, avg: 59.6, low: 48.2, ft: 16.7, cpu: 42, gpu: 71, mem: 9.8 };
+  const cur = { fps: 60, avg: 59.6, low: 48.2, ft: 16.7, lag: 2, worst: 118, cpu: 42, gpu: 71, mem: 9.8 };
 
   function line(arr, lo, hi, color) {
     const pts = arr.map((v, i) => `${(i / (arr.length - 1) * 100).toFixed(1)},${(30 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 30).toFixed(1)}`).join(' ');
@@ -748,6 +751,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       html += `<div class="ov ov-box ov-strip${acc}" style="${vert};${horiz};${alpha(d.opacity)}">` +
         `<span><span class="k">FPS</span><b>${cur.fps}</b></span>` +
         `<span><span class="k">FT</span>${cur.ft.toFixed(1)} ms</span>` +
+        (d.show_lag ? `<span><span class="k">LAG</span>${cur.lag} Hitches/min</span><span><span class="k">WORST FRAME</span>${cur.worst} ms</span>` : '') +
         (d.system ? `<span><span class="k">CPU</span>${cur.cpu}%</span><span><span class="k">GPU</span>${cur.gpu}%</span>` : '') +
         `</div>`;
     } else {
@@ -755,6 +759,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
         `<div class="ov-head"><span class="ov-fps">${cur.fps}</span><span class="ov-unit">FPS</span>` +
         `<span class="ov-al"><span>AVG</span>${cur.avg.toFixed(1)}<br><span>LOW</span>${cur.low.toFixed(1)}</span></div>` +
         `<div class="ov-row"><span>FRAME TIME</span>${cur.ft.toFixed(1)} ms</div>` +
+        (d.show_lag ? `<div class="ov-row"><span>LAG · HITCHES/MIN</span>${cur.lag}</div><div class="ov-row"><span>WORST FRAME</span>${cur.worst} ms</div>` : '') +
         `<div class="ov-row"><span>SESSION</span>00:12:48</div>` +
         `<svg class="ov-chart" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">` +
           `<line x1="0" x2="100" y1="${30 - 60 / 70 * 30}" y2="${30 - 60 / 70 * 30}" stroke="rgba(238,242,245,.35)" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` +
