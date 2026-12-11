@@ -768,6 +768,25 @@ struct Histories {
 
 enum class Detail : uint8_t { Minimal, Compact, Panel, Full };
 
+inline constexpr int kFrameMetricCount = 4;
+inline constexpr int kFrameMetricLag = 0;
+inline constexpr int kFrameMetricWorst = 1;
+inline constexpr int kFrameMetricRender = 2;
+inline constexpr int kFrameMetricScanout = 3;
+inline constexpr std::array<int, kFrameMetricCount> kFrameMetricOrderDefault = {0, 1, 2, 3};
+inline void normalize_frame_metric_order(std::array<int, kFrameMetricCount> &order) {
+  bool seen[kFrameMetricCount] = {};
+  std::array<int, kFrameMetricCount> normalized{};
+  int n = 0;
+  for (int metric : order) {
+    if (metric < 0 || metric >= kFrameMetricCount || seen[metric]) continue;
+    seen[metric] = true; normalized[n++] = metric;
+  }
+  for (int metric = 0; metric < kFrameMetricCount; ++metric)
+    if (!seen[metric]) normalized[n++] = metric;
+  order = normalized;
+}
+
 /* Stable IDs shared with onion::Settings::overlay_metrics_order. */
 inline constexpr int kSystemMetricCount = 9;
 inline constexpr int kSystemCpu = 0;
@@ -840,6 +859,7 @@ struct Options {
   bool show_soc_power = true;
   /** User-selected order for the independent system metrics. */
   std::array<int, kSystemMetricCount> system_order = kSystemMetricOrderDefault;
+  std::array<int, kFrameMetricCount> frame_metric_order = kFrameMetricOrderDefault;
   /** Frame-time graph box along the bottom edge (overlay.frame_graph). */
   bool frame_graph = true;
   /** The graph box's own background opacity (overlay.frame_graph_opacity). */
