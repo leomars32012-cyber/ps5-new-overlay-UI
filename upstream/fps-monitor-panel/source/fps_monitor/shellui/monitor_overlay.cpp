@@ -570,9 +570,6 @@ void sample_fps() {
     r.frame_ms = 1000.0f / fps;
   }
   r.frame_ms_max = g_timeline.max_frame_ms(scene::kMaxWindowNs);
-  r.lag_hitches_per_min =
-      g_timeline.hitches_per_min(scene::kLagWindowNs, r.fps_target);
-  r.worst_frame_ms = g_timeline.max_frame_ms(scene::kLagWindowNs);
   r.fps_valid = r.fps >= 1.0f;
   r.title_id = title;
   /* Spans average ~33 ms of frames, so LOW is not a per-frame 1% low. */
@@ -598,6 +595,10 @@ void sample_fps() {
     if (low > 0.0f)
       r.fps_low = low;
     r.fps_target = g_fps_target.update(r.fps_avg);
+    /* The 60 s scans are updated at the existing 250 ms stats cadence. */
+    r.lag_hitches_per_min =
+        g_timeline.hitches_per_min(scene::kLagWindowNs, r.fps_target);
+    r.worst_frame_ms = g_timeline.max_frame_ms(scene::kLagWindowNs);
     if (bucket_fps >= 0.0f)
       r.session.add(bucket_fps, r.fps_target);
   }
