@@ -19,9 +19,10 @@ struct KeySpec {
 };
 
 /* The 25 [overlay] keys the web app edits, in JSON order. */
-inline constexpr std::array<std::string_view, 9> kSystemMetricNames = {
+inline constexpr std::array<std::string_view, 13> kSystemMetricNames = {
     "cpu", "gpu", "memory", "fan", "ip", "cpu_clock", "gpu_clock",
-    "ssd_temp", "soc_power"};
+    "ssd_temp", "soc_power", "lag", "worst_frame", "render_rate",
+    "scanout_rate"};
 
 inline bool valid_system_order(std::string_view value) {
   bool seen[kSystemMetricNames.size()] = {};
@@ -31,35 +32,15 @@ inline bool valid_system_order(std::string_view value) {
     const std::string_view token = value.substr(0, comma);
     std::size_t metric = 0;
     while (metric < kSystemMetricNames.size() &&
-           kSystemMetricNames[metric] != token)
-      ++metric;
-    if (metric == kSystemMetricNames.size() || seen[metric])
-      return false;
-    seen[metric] = true;
-    ++count;
-    if (comma == std::string_view::npos)
-      return count == kSystemMetricNames.size();
+           kSystemMetricNames[metric] != token) ++metric;
+    if (metric == kSystemMetricNames.size() || seen[metric]) return false;
+    seen[metric] = true; ++count;
+    if (comma == std::string_view::npos) return count == kSystemMetricNames.size();
     value.remove_prefix(comma + 1);
   }
 }
 
-inline constexpr std::array<std::string_view, 4> kFrameMetricNames = {
-    "lag", "worst_frame", "render_rate", "scanout_rate"};
-inline bool valid_frame_metric_order(std::string_view value) {
-  bool seen[kFrameMetricNames.size()] = {};
-  std::size_t count = 0;
-  while (true) {
-    const std::size_t comma = value.find(',');
-    const std::string_view token = value.substr(0, comma);
-    std::size_t metric = 0;
-    while (metric < kFrameMetricNames.size() && kFrameMetricNames[metric] != token) ++metric;
-    if (metric == kFrameMetricNames.size() || seen[metric]) return false;
-    seen[metric] = true; ++count;
-    if (comma == std::string_view::npos) return count == kFrameMetricNames.size();
-    value.remove_prefix(comma + 1);
-  }
-}
-inline constexpr std::array<KeySpec, 29> kKeys = {{
+inline constexpr std::array<KeySpec, 28> kKeys = {{
     {"enabled", {"true", "false"}, false},
     {"edge", {"top", "bottom"}, true},
     {"align", {"left", "center", "right"}, true},
@@ -88,7 +69,6 @@ inline constexpr std::array<KeySpec, 29> kKeys = {{
     {"show_ssd_temp", {"true", "false"}, false},
     {"show_soc_power", {"true", "false"}, false},
     {"metrics_order", {}, true},
-    {"frame_metrics_order", {}, true},
 }};
 
 inline const KeySpec *find_key(std::string_view name) {
@@ -103,8 +83,6 @@ inline bool valid_value(const KeySpec &k, std::string_view value) {
     return false;
   if (k.name == "metrics_order")
     return valid_system_order(value);
-  if (k.name == "frame_metrics_order")
-    return valid_frame_metric_order(value);
   for (std::string_view v : k.values)
     if (v == value)
       return true;
@@ -344,7 +322,7 @@ inline std::string apply_updates(std::string_view ini, const Updates &updates) {
 }
 
 /* {"enabled":true,...} from the 25 values in kKeys order. */
-inline std::string config_json(const std::array<std::string_view, 29> &values) {
+inline std::string config_json(const std::array<std::string_view, 28> &values) {
   std::string out = "{";
   for (std::size_t i = 0; i < kKeys.size(); ++i) {
     out += (i ? ",\"" : "\"") + std::string(kKeys[i].name) + "\":";
