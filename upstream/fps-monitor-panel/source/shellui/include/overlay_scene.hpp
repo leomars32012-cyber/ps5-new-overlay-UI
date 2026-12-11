@@ -1568,7 +1568,9 @@ inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
       std::snprintf(label_id, sizeof(label_id), "id_osc_%s_l", id);
       std::snprintf(value_id, sizeof(value_id), "id_osc_%s_v", id);
       heading(label_id, x, label, hy);
-      b.text(value_id, x, w, vy, m.sys_val_h, value, color, m.stat_pt,
+      const std::string display_value = metric == kSystemLag && value != kDash
+          ? value + " H/MIN" : value;
+      b.text(value_id, x, w, vy, m.sys_val_h, display_value, color, m.stat_pt,
              kWeightValue, TextAlign::Left, m.stat_pt);
       break;
     }
@@ -1583,7 +1585,7 @@ inline float system_block(Builder &b, const Metrics &m, float x0, float iw,
       if (metric == kSystemLag) {
         id = "lag"; label = "LAG";
         value = r.lag_hitches_per_min >= 0.0f
-            ? fmt("%.0f HITCHES/MIN", r.lag_hitches_per_min) : kDash;
+            ? fmt("%.0f", r.lag_hitches_per_min) : kDash;
         if (r.lag_hitches_per_min >= 1.0f) color = kBad;
       } else if (metric == kSystemWorstFrame) {
         id = "worst"; label = "WORST FRAME";
