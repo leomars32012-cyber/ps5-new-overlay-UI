@@ -1878,14 +1878,14 @@ inline Scene build_panel(const Options &opt, const Readings &r,
     if (opt.show_lag) {
       const std::string lag = r.lag_hitches_per_min >= 0.0f
           ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + "/min"
-          : "LAG " + kDash;
+          : std::string("LAG ") + kDash;
       b.text("id_osc_lag", x0 + iw * 0.5f, iw * 0.5f, y, ch, lag,
              r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
              kWeightValue, TextAlign::Right, m.ft_pt);
       y += ch + m.chart_gap;
       const std::string worst = r.worst_frame_ms >= 0.0f
           ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
-          : "WORST FRAME " + kDash;
+          : std::string("WORST FRAME ") + kDash;
       b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
              is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
              kWeightValue, TextAlign::Left, m.ft_pt);
