@@ -332,20 +332,22 @@ static void check_scene(Detail d, Theme t, State st, BarEdge edge,
   /* HITCH badge: panel only, only while a frame is that long. */
   const bool hitch = find_text(s, "id_osc_hitch") != nullptr;
   CHECK(hitch == (panel && st == State::Drop), ctx + " hitch badge");
-  if (panel && st != State::NoGame && o.show_lag) {
-    CHECK(find_text(s, "id_osc_lag_l") != nullptr, ctx + " panel LAG metric");
-    CHECK(find_text(s, "id_osc_worst_l") != nullptr,
-          ctx + " panel worst-frame metric");
-  } else if (panel) {
-    CHECK(find_text(s, "id_osc_lag_l") == nullptr,
-          ctx + " panel LAG hidden or no game");
-    CHECK(find_text(s, "id_osc_worst_l") == nullptr,
-          ctx + " panel worst frame hidden or no game");
+  const bool frame_data_valid = st != State::NoGame;
+  if (panel) {
+    CHECK((find_text(s, "id_osc_lag_l") != nullptr) ==
+              (frame_data_valid && o.show_lag),
+          ctx + " panel LAG visibility follows setting and data validity");
+    CHECK((find_text(s, "id_osc_worst_l") != nullptr) ==
+              (frame_data_valid && o.show_worst_frame),
+          ctx + " panel worst-frame visibility follows setting and data validity");
   }
-  if (d == Detail::Compact && o.show_lag) {
-    CHECK(find_text(s, "id_osc_lag_v") != nullptr, ctx + " compact LAG metric");
-    CHECK(find_text(s, "id_osc_worst_frame_v") != nullptr,
-          ctx + " compact worst-frame metric");
+  if (d == Detail::Compact) {
+    CHECK((find_text(s, "id_osc_lag_v") != nullptr) ==
+              (frame_data_valid && o.show_lag),
+          ctx + " compact LAG visibility follows setting and data validity");
+    CHECK((find_text(s, "id_osc_worst_frame_v") != nullptr) ==
+              (frame_data_valid && o.show_worst_frame),
+          ctx + " compact worst-frame visibility follows setting and data validity");
   }
   if (st != State::NoGame && (d == Detail::Compact || panel)) {
     if (d == Detail::Compact) {
@@ -890,9 +892,9 @@ static void check_metric_visibility() {
         "LAG can be hidden independently");
   CHECK(find_text(independent, "id_osc_worst_l") != nullptr,
         "worst frame remains visible when LAG is hidden");
-  CHECK(find_text(independent, "id_osc_render_rate_l") == nullptr,
+  CHECK(find_text(independent, "id_osc_render_l") == nullptr,
         "render rate can be hidden independently");
-  CHECK(find_text(independent, "id_osc_scanout_rate_l") != nullptr,
+  CHECK(find_text(independent, "id_osc_scanout_l") != nullptr,
         "scanout remains visible when render rate is hidden");
 }
 
