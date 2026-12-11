@@ -18,7 +18,7 @@ struct KeySpec {
   bool quoted;                            // JSON string (else bool/number)
 };
 
-/* The 25 [overlay] keys the web app edits, in JSON order. */
+/* The [overlay] keys the web app edits, in JSON order. */
 inline constexpr std::array<std::string_view, 13> kSystemMetricNames = {
     "cpu", "gpu", "memory", "fan", "ip", "cpu_clock", "gpu_clock",
     "ssd_temp", "soc_power", "lag", "worst_frame", "render_rate",
