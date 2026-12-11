@@ -899,6 +899,9 @@ void scene_render() {
     bool show_system;
     bool show_fps;
     bool show_lag;
+    bool show_worst_frame;
+    bool show_render_rate;
+    bool show_scanout_rate;
     bool show_cpu;
     bool show_gpu;
     bool show_memory;
@@ -920,6 +923,9 @@ void scene_render() {
       g_settings.overlay_system,
       g_settings.overlay_fps,
       g_settings.overlay_lag,
+      g_settings.overlay_worst_frame,
+      g_settings.overlay_render_rate,
+      g_settings.overlay_scanout_rate,
       g_settings.overlay_cpu,
       g_settings.overlay_gpu,
       g_settings.overlay_ram,
@@ -939,6 +945,9 @@ void scene_render() {
        previous.show_system != current.show_system ||
        previous.show_fps != current.show_fps ||
        previous.show_lag != current.show_lag ||
+       previous.show_worst_frame != current.show_worst_frame ||
+       previous.show_render_rate != current.show_render_rate ||
+       previous.show_scanout_rate != current.show_scanout_rate ||
        previous.show_cpu != current.show_cpu ||
        previous.show_gpu != current.show_gpu ||
        previous.show_memory != current.show_memory ||
@@ -969,6 +978,9 @@ void scene_render() {
   o.show_system = g_settings.overlay_system;
   o.show_fps = g_settings.overlay_fps;
   o.show_lag = g_settings.overlay_lag;
+  o.show_worst_frame = g_settings.overlay_worst_frame;
+  o.show_render_rate = g_settings.overlay_render_rate;
+  o.show_scanout_rate = g_settings.overlay_scanout_rate;
   o.show_cpu = g_settings.overlay_cpu;
   o.show_gpu = g_settings.overlay_gpu;
   o.show_memory = g_settings.overlay_ram;
