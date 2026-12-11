@@ -43,7 +43,7 @@ inline bool valid_system_order(std::string_view value) {
   }
 }
 
-inline constexpr std::array<KeySpec, 25> kKeys = {{
+inline constexpr std::array<KeySpec, 28> kKeys = {{
     {"enabled", {"true", "false"}, false},
     {"edge", {"top", "bottom"}, true},
     {"align", {"left", "center", "right"}, true},
@@ -59,6 +59,9 @@ inline constexpr std::array<KeySpec, 25> kKeys = {{
     {"margin", {"0", "5", "10", "20"}, false},
     {"show_fps", {"true", "false"}, false},
     {"show_lag", {"true", "false"}, false},
+    {"show_worst_frame", {"true", "false"}, false},
+    {"show_render_rate", {"true", "false"}, false},
+    {"show_scanout_rate", {"true", "false"}, false},
     {"show_cpu", {"true", "false"}, false},
     {"show_gpu", {"true", "false"}, false},
     {"show_memory", {"true", "false"}, false},
@@ -322,7 +325,7 @@ inline std::string apply_updates(std::string_view ini, const Updates &updates) {
 }
 
 /* {"enabled":true,...} from the 25 values in kKeys order. */
-inline std::string config_json(const std::array<std::string_view, 25> &values) {
+inline std::string config_json(const std::array<std::string_view, 28> &values) {
   std::string out = "{";
   for (std::size_t i = 0; i < kKeys.size(); ++i) {
     out += (i ? ",\"" : "\"") + std::string(kKeys[i].name) + "\":";
