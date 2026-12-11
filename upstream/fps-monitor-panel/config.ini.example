@@ -52,11 +52,16 @@ fps_pill=false
 # only in the compact strip).
 # Available values: true, false
 system=true
-# show_lag displays detected hitches per minute and the worst frame over
-# the rolling 60-second window. The estimate uses the existing FPS timeline;
-# no game injection or additional high-frequency sampling is used.
+# show_lag displays detected hitches per minute over the rolling 60-second window.
+# show_worst_frame independently displays the rolling 60-second worst frame.
+# show_render_rate displays the raw render counter rate when available.
+# show_scanout_rate displays the independent DCE scanout rate when available.
+# Render rate is unavailable in framegen safe mode by design.
 # Available values: true, false (default: true)
 show_lag=true
+show_worst_frame=true
+show_render_rate=true
+show_scanout_rate=true
 # Independent hardware telemetry visibility switches.
 show_cpu_clock=true
 show_gpu_clock=true
