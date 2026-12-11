@@ -522,7 +522,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     { key: 'cpu_clock', label: 'CPU clock', visible: 'show_cpu_clock' },
     { key: 'gpu_clock', label: 'GPU clock', visible: 'show_gpu_clock' },
     { key: 'ssd_temp', label: 'SSD temperature', visible: 'show_ssd_temp' },
-    { key: 'soc_power', label: 'SoC power', visible: 'show_soc_power' }
+    { key: 'soc_power', label: 'SoC power', visible: 'show_soc_power' },
+    { key: 'lag', label: 'LAG', visible: 'show_lag' },
+    { key: 'worst_frame', label: 'Worst frame', visible: 'show_worst_frame' },
+    { key: 'render_rate', label: 'Render rate', visible: 'show_render_rate' },
+    { key: 'scanout_rate', label: 'Scanout rate', visible: 'show_scanout_rate' }
   ];
   const ORDER_KEYS = ORDER_METRICS.map((m) => m.key);
   const ORDER_LABELS = {};
@@ -612,79 +616,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     });
   }
 
-  // Frame-pacing metrics use an independent persistent order.
-  const FRAME_ORDER_METRICS = [
-    { key: 'lag', label: 'LAG', visible: 'show_lag' },
-    { key: 'worst_frame', label: 'Worst frame', visible: 'show_worst_frame' },
-    { key: 'render_rate', label: 'Render rate', visible: 'show_render_rate' },
-    { key: 'scanout_rate', label: 'Scanout rate', visible: 'show_scanout_rate' }
-  ];
-  const FRAME_ORDER_KEYS = FRAME_ORDER_METRICS.map((m) => m.key);
-  const FRAME_ORDER_LABELS = {};
-  FRAME_ORDER_METRICS.forEach((m) => { FRAME_ORDER_LABELS[m.key] = m; });
-  const frameOrderCard = document.createElement('section');
-  frameOrderCard.className = 'card group';
-  frameOrderCard.innerHTML = '<h3>Frame-pacing metric order</h3><div class="metric-order">' +
-    '<p class="metric-order-intro">Use the arrows to change the display order. Hidden metrics keep their saved position.</p>' +
-    '<div class="metric-order-list" id="frame-metric-order-list"></div></div>';
-  settingsEl.appendChild(frameOrderCard);
-  const frameOrderList = $('frame-metric-order-list');
-
-  function normalizedFrameOrder(value) {
-    const seen = {}, out = [];
-    String(value || '').split(',').forEach((key) => {
-      if (FRAME_ORDER_KEYS.indexOf(key) >= 0 && !seen[key]) {
-        seen[key] = true; out.push(key);
-      }
-    });
-    FRAME_ORDER_KEYS.forEach((key) => { if (!seen[key]) out.push(key); });
-    return out;
-  }
-
-  function moveFrameMetric(key, delta) {
-    const order = normalizedFrameOrder(draft.frame_metrics_order);
-    const from = order.indexOf(key), to = from + delta;
-    if (from < 0 || to < 0 || to >= order.length) return;
-    order.splice(to, 0, order.splice(from, 1)[0]);
-    draft.frame_metrics_order = order.join(',');
-    render();
-  }
-
-  function renderFrameMetricOrder() {
-    const order = normalizedFrameOrder(draft.frame_metrics_order);
-    frameOrderList.innerHTML = '';
-    order.forEach((key, index) => {
-      const metric = FRAME_ORDER_LABELS[key];
-      const row = document.createElement('div'); row.className = 'metric-order-row';
-      const name = document.createElement('div'); name.className = 'metric-order-name';
-      const label = document.createElement('span'); label.className = 'metric-order-label';
-      label.textContent = metric.label;
-      const keyLabel = document.createElement('span'); keyLabel.className = 'key';
-      keyLabel.textContent = 'overlay.' + metric.visible;
-      const state = document.createElement('span'); state.className = 'metric-order-state';
-      state.textContent = draft[metric.visible] ? 'Visible' : 'Hidden';
-      state.classList.toggle('is-visible', !!draft[metric.visible]);
-      name.appendChild(label); name.appendChild(keyLabel); name.appendChild(state);
-      const toggle = document.createElement('button'); toggle.type = 'button';
-      toggle.className = 'switch metric-order-switch'; toggle.setAttribute('role', 'switch');
-      toggle.setAttribute('aria-label', 'Show ' + metric.label);
-      toggle.setAttribute('aria-checked', String(!!draft[metric.visible]));
-      toggle.addEventListener('click', () => { draft[metric.visible] = !draft[metric.visible]; render(); });
-      const actions = document.createElement('div'); actions.className = 'metric-order-actions';
-      const up = document.createElement('button'); up.type = 'button'; up.textContent = '↑';
-      up.setAttribute('aria-label', 'Move ' + metric.label + ' up');
-      up.disabled = index === 0 || !ready || busy;
-      up.addEventListener('click', () => moveFrameMetric(key, -1));
-      const down = document.createElement('button'); down.type = 'button'; down.textContent = '↓';
-      down.setAttribute('aria-label', 'Move ' + metric.label + ' down');
-      down.disabled = index === order.length - 1 || !ready || busy;
-      down.addEventListener('click', () => moveFrameMetric(key, 1));
-      actions.appendChild(up); actions.appendChild(down);
-      row.appendChild(name); row.appendChild(toggle); row.appendChild(actions);
-      frameOrderList.appendChild(row);
-    });
-  }
-
   const ini = document.createElement('details');
   ini.className = 'card ini';
   ini.innerHTML = `<summary>config.ini<span>[overlay] keys set here</span></summary>
@@ -767,7 +698,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       $(id + '-dot').hidden = v === saved[it.key];
     });
     renderMetricOrder();
-    renderFrameMetricOrder();
 
     const n = INI_ORDER.filter((k) => draft[k] !== saved[k]).length;
     const msg = $('save-msg');
