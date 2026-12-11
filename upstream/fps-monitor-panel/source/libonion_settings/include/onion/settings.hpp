@@ -239,6 +239,48 @@ inline std::string overlay_system_order_name(
   return out;
 }
 
+/* Independent ordering for frame-pacing metrics in the standalone monitor. */
+inline constexpr int kOverlayFrameMetricCount = 4;
+inline constexpr int kOverlayFrameMetricLag = 0;
+inline constexpr int kOverlayFrameMetricWorst = 1;
+inline constexpr int kOverlayFrameMetricRender = 2;
+inline constexpr int kOverlayFrameMetricScanout = 3;
+inline constexpr std::array<int, kOverlayFrameMetricCount>
+    kOverlayFrameMetricOrderDefault = {0, 1, 2, 3};
+inline const char *overlay_frame_metric_name(int metric) {
+  switch (metric) {
+  case kOverlayFrameMetricWorst: return "worst_frame";
+  case kOverlayFrameMetricRender: return "render_rate";
+  case kOverlayFrameMetricScanout: return "scanout_rate";
+  case kOverlayFrameMetricLag:
+  default: return "lag";
+  }
+}
+inline void overlay_normalize_frame_metric_order(
+    std::array<int, kOverlayFrameMetricCount> &order) {
+  bool seen[kOverlayFrameMetricCount] = {};
+  std::array<int, kOverlayFrameMetricCount> out{};
+  int n = 0;
+  for (int metric : order) {
+    if (metric < 0 || metric >= kOverlayFrameMetricCount || seen[metric]) continue;
+    seen[metric] = true; out[n++] = metric;
+  }
+  for (int metric = 0; metric < kOverlayFrameMetricCount; ++metric)
+    if (!seen[metric]) out[n++] = metric;
+  order = out;
+}
+inline std::string overlay_frame_metric_order_name(
+    const std::array<int, kOverlayFrameMetricCount> &order) {
+  auto normalized = order;
+  overlay_normalize_frame_metric_order(normalized);
+  std::string out;
+  for (int i = 0; i < kOverlayFrameMetricCount; ++i) {
+    if (i) out += ',';
+    out += overlay_frame_metric_name(normalized[i]);
+  }
+  return out;
+}
+
 inline constexpr int kOverlayFontSmall = 0;
 inline constexpr int kOverlayFontMedium = 1;
 inline constexpr int kOverlayFontLarge = 2;
@@ -534,6 +576,9 @@ struct Settings {
   /** Display order of the nine standalone monitor system metrics. */
   std::array<int, kOverlaySystemMetricCount> overlay_metrics_order =
       kOverlaySystemOrderDefault;
+  /** User-selected order for the four frame-pacing metrics. */
+  std::array<int, kOverlayFrameMetricCount> overlay_frame_metrics_order =
+      kOverlayFrameMetricOrderDefault;
   /* Detail-level overlay (fps-monitor only). */
   /** kOverlayDetail*: minimal pill, compact line, panel or full panel. */
   int overlay_detail = kOverlayDetailDefault;
