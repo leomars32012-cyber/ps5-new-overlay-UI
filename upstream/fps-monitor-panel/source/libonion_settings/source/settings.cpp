@@ -853,6 +853,12 @@ bool apply_parser(IniParser *parser, Settings *out) {
       parse_bool(ini_get(parser, "overlay.show_fps"), out->overlay_fps);
   out->overlay_lag =
       parse_bool(ini_get(parser, "overlay.show_lag"), out->overlay_lag);
+  out->overlay_worst_frame = parse_bool(
+      ini_get(parser, "overlay.show_worst_frame"), out->overlay_worst_frame);
+  out->overlay_render_rate = parse_bool(
+      ini_get(parser, "overlay.show_render_rate"), out->overlay_render_rate);
+  out->overlay_scanout_rate = parse_bool(
+      ini_get(parser, "overlay.show_scanout_rate"), out->overlay_scanout_rate);
   out->overlay_framegen_safe_mode = parse_bool(
       ini_get(parser, "overlay.framegen_safe_mode"),
       out->overlay_framegen_safe_mode);
@@ -1100,6 +1106,15 @@ std::string settings_serialize(const Settings &in) {
   b += "# show_lag displays rolling hitch rate and worst frame over 60 seconds.\n";
   b += "# Available values: true, false\n";
   b += "show_lag=" + bool_text(in.overlay_lag) + "\n";
+  b += "# show_worst_frame displays the rolling 60-second worst frame time.\n";
+  b += "# Available values: true, false\n";
+  b += "show_worst_frame=" + bool_text(in.overlay_worst_frame) + "\n";
+  b += "# show_render_rate displays the raw render counter rate when available.\n";
+  b += "# Available values: true, false\n";
+  b += "show_render_rate=" + bool_text(in.overlay_render_rate) + "\n";
+  b += "# show_scanout_rate displays the independent DCE scanout rate when available.\n";
+  b += "# Available values: true, false\n";
+  b += "show_scanout_rate=" + bool_text(in.overlay_scanout_rate) + "\n";
   b += "# framegen_safe_mode disables AGC process-memory sampling for PS5-native titles.\n";
   b += "# FPS then comes from the existing /dev/dce scanout sampler only.\n";
   b += "# Available values: true, false\n";
