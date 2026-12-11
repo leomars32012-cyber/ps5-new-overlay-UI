@@ -774,6 +774,32 @@ static void check_metric_order() {
         "metric order normalization preserves valid supplied order");
 }
 
+static void check_frame_metric_order() {
+  const Fixture f = make(State::Locked);
+  const std::array<int, kFrameMetricCount> reversed = {
+      kFrameMetricScanout, kFrameMetricRender, kFrameMetricWorst, kFrameMetricLag};
+  Options compact = options(Detail::Compact, Theme::Classic);
+  compact.frame_metric_order = reversed;
+  const Scene compact_scene = build_scene(compact, f.r, f.h);
+  const Text *cs = find_text(compact_scene, "id_osc_scanout_rate_l");
+  const Text *cr = find_text(compact_scene, "id_osc_render_rate_l");
+  const Text *cw = find_text(compact_scene, "id_osc_worst_frame_l");
+  const Text *cl = find_text(compact_scene, "id_osc_lag_l");
+  CHECK(cs && cr && cw && cl && cs->x < cr->x && cr->x < cw->x && cw->x < cl->x,
+        "compact frame metrics follow configured order");
+
+  Options panel = options(Detail::Panel, Theme::Classic);
+  panel.frame_metric_order = reversed;
+  const Scene panel_scene = build_scene(panel, f.r, f.h);
+  CHECK(appears_before(find_text(panel_scene, "id_osc_scanout_rate"),
+                       find_text(panel_scene, "id_osc_render_rate")) &&
+        appears_before(find_text(panel_scene, "id_osc_render_rate"),
+                       find_text(panel_scene, "id_osc_worst_frame")) &&
+        appears_before(find_text(panel_scene, "id_osc_worst_frame"),
+                       find_text(panel_scene, "id_osc_lag")),
+        "panel frame metrics follow configured order");
+}
+
 static void check_metric_visibility() {
   const Fixture f = make(State::Locked);
   Options o = options(Detail::Panel, Theme::Classic);
@@ -880,6 +906,8 @@ int main(int argc, char **argv) {
   check_metric_visibility();
   g_combo = "metric ordering";
   check_metric_order();
+  g_combo = "frame metric ordering";
+  check_frame_metric_order();
   const Detail details[] = {Detail::Minimal, Detail::Compact, Detail::Panel,
                             Detail::Full};
   const Theme themes[] = {Theme::Classic, Theme::Mono, Theme::Aurora,
