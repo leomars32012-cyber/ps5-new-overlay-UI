@@ -499,6 +499,8 @@ void sample_fps() {
     if (r.fps_valid && now - g_fps_last_valid_s <= kFpsGraceSeconds)
       return; /* hold the last reading through a short gap */
     r.fps_valid = false;
+    r.lag_hitches_per_min = -1.0f;
+    r.worst_frame_ms = -1.0f;
     r.title_id.clear();
     return;
   }
@@ -522,6 +524,8 @@ void sample_fps() {
     r.fps = sample.fps;
     r.frame_ms = 1000.0f / sample.fps;
     r.frame_ms_max = -1.0f;
+    r.lag_hitches_per_min = -1.0f;
+    r.worst_frame_ms = -1.0f;
     r.fps_avg = sample.fps;
     r.fps_low = sample.fps;
     r.fps_target = scene::infer_target(sample.fps);
@@ -566,6 +570,9 @@ void sample_fps() {
     r.frame_ms = 1000.0f / fps;
   }
   r.frame_ms_max = g_timeline.max_frame_ms(scene::kMaxWindowNs);
+  r.lag_hitches_per_min =
+      g_timeline.hitches_per_min(scene::kLagWindowNs, r.fps_target);
+  r.worst_frame_ms = g_timeline.max_frame_ms(scene::kLagWindowNs);
   r.fps_valid = r.fps >= 1.0f;
   r.title_id = title;
   /* Spans average ~33 ms of frames, so LOW is not a per-frame 1% low. */
@@ -857,6 +864,7 @@ void scene_render() {
     bool fps_pill;
     bool show_system;
     bool show_fps;
+    bool show_lag;
     bool show_cpu;
     bool show_gpu;
     bool show_memory;
@@ -877,6 +885,7 @@ void scene_render() {
       g_settings.overlay_fps_pill,
       g_settings.overlay_system,
       g_settings.overlay_fps,
+      g_settings.overlay_lag,
       g_settings.overlay_cpu,
       g_settings.overlay_gpu,
       g_settings.overlay_ram,
@@ -895,6 +904,7 @@ void scene_render() {
        previous.fps_pill != current.fps_pill ||
        previous.show_system != current.show_system ||
        previous.show_fps != current.show_fps ||
+       previous.show_lag != current.show_lag ||
        previous.show_cpu != current.show_cpu ||
        previous.show_gpu != current.show_gpu ||
        previous.show_memory != current.show_memory ||
@@ -924,6 +934,7 @@ void scene_render() {
   o.fps_pill = g_settings.overlay_fps_pill;
   o.show_system = g_settings.overlay_system;
   o.show_fps = g_settings.overlay_fps;
+  o.show_lag = g_settings.overlay_lag;
   o.show_cpu = g_settings.overlay_cpu;
   o.show_gpu = g_settings.overlay_gpu;
   o.show_memory = g_settings.overlay_ram;
