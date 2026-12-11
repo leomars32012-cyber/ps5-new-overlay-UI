@@ -991,7 +991,7 @@ void scene_render() {
   o.show_ssd_temp = g_settings.overlay_ssd_temp;
   o.show_soc_power = g_settings.overlay_soc_power;
   o.system_order = g_settings.overlay_metrics_order;
-  o.frame_metric_order = g_settings.overlay_frame_metrics_order;
+  
   o.frame_graph = g_settings.overlay_frame_graph;
   o.graph_opacity = g_settings.overlay_frame_graph_opacity;
   /* kOverlayTheme* values follow the scene::Theme order. */
