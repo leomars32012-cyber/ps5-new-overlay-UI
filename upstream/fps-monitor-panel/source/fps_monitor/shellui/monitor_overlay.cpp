@@ -501,12 +501,45 @@ void sample_fps() {
     r.fps_valid = false;
     r.lag_hitches_per_min = -1.0f;
     r.worst_frame_ms = -1.0f;
+    r.render_rate_valid = false;
+    r.render_rate_hz = -1.0f;
+    r.render_counter_source = 0;
+    r.scanout_rate_valid = false;
+    r.scanout_rate_hz = -1.0f;
     r.title_id.clear();
     return;
   }
 
   const std::string title(sample.title_id,
                           strnlen(sample.title_id, sizeof(sample.title_id)));
+
+  /* Counter extension is independent of the legacy smoothed FPS sample.
+   * Keep render submissions and physical scanout as separate rates. */
+  r.render_rate_valid = false;
+  r.render_rate_hz = -1.0f;
+  r.render_counter_source = 0;
+  r.scanout_rate_valid = false;
+  r.scanout_rate_hz = -1.0f;
+  if (sample.ext_flags & ONION_FPS_EXT_FLAG_COUNTERS_V1) {
+    if ((sample.counter_flags & ONION_FPS_COUNTER_RENDER_VALID) &&
+        sample.render_counter != ONION_FPS_RENDER_COUNTER_NONE) {
+      const float rate = scene::counter_rate_hz(sample.render_delta,
+                                                sample.render_dt_ns);
+      if (rate >= 0.0f) {
+        r.render_rate_valid = true;
+        r.render_rate_hz = rate;
+        r.render_counter_source = sample.render_counter;
+      }
+    }
+    if (sample.counter_flags & ONION_FPS_COUNTER_SCANOUT_VALID) {
+      const float rate = scene::counter_rate_hz(sample.scanout_delta,
+                                                sample.scanout_dt_ns);
+      if (rate >= 0.0f) {
+        r.scanout_rate_valid = true;
+        r.scanout_rate_hz = rate;
+      }
+    }
+  }
   if (!g_fps_tracking || title != g_fps_title || sample.pid != g_fps_pid) {
     /* New game or relaunch: every window, chart and the target restart. */
     LOG_INFO("overlay: FPS session %s pid=%d", title.c_str(),
