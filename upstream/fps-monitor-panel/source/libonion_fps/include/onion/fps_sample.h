@@ -38,6 +38,21 @@ enum OnionFpsSource {
 #define ONION_FPS_EXT_NONE 0u
 #define ONION_FPS_EXT_FRAMES 1u
 
+/* ext_flags bits; additive so existing frame-count readers remain compatible. */
+#define ONION_FPS_EXT_FLAG_COUNTERS_V1 (1u << 0)
+
+enum OnionFpsCounterFlags {
+  ONION_FPS_COUNTER_RENDER_VALID = 1u << 0,
+  ONION_FPS_COUNTER_SCANOUT_VALID = 1u << 1
+};
+
+enum OnionFpsRenderCounter {
+  ONION_FPS_RENDER_COUNTER_NONE = 0,
+  ONION_FPS_RENDER_COUNTER_AGC_RING = 1,
+  ONION_FPS_RENDER_COUNTER_AGC_GLOBAL = 2,
+  ONION_FPS_RENDER_COUNTER_BC_FLIP = 3
+};
+
 struct OnionFpsSample {
   uint32_t magic;
   uint32_t seq;
@@ -62,7 +77,21 @@ struct OnionFpsSample {
   uint64_t frames_milli;
   uint64_t frames_mono_ns;
   float raw_fps; /* this tick's unsmoothed rate */
-  uint8_t reserved[52];
+  /*
+   * ONION_FPS_EXT_FLAG_COUNTERS_V1: raw counter deltas and their independent
+   * monotonic observation intervals. These are counter-rate inputs, not
+   * individual frame timestamps or proof that a submitted frame was shown.
+   * render_counter identifies the render source used for render_delta;
+   * BC_FLIP means flip submissions, not confirmed presentation.
+   */
+  uint32_t counter_align;
+  uint64_t render_delta;
+  uint64_t render_dt_ns;
+  uint64_t scanout_delta;
+  uint64_t scanout_dt_ns;
+  uint32_t counter_flags;
+  uint8_t render_counter;
+  uint8_t reserved[11];
 };
 
 static inline uint64_t onion_fps_realtime_ns(void) {
@@ -160,4 +189,16 @@ static_assert(offsetof(OnionFpsSample, frames_milli) == 56,
 static_assert(offsetof(OnionFpsSample, frames_mono_ns) == 64,
               "frames_mono_ns must be 8-byte aligned");
 static_assert(offsetof(OnionFpsSample, raw_fps) == 72, "raw_fps offset");
+static_assert(offsetof(OnionFpsSample, render_delta) == 80,
+              "render counter delta must be 8-byte aligned");
+static_assert(offsetof(OnionFpsSample, render_dt_ns) == 88,
+              "render counter interval offset");
+static_assert(offsetof(OnionFpsSample, scanout_delta) == 96,
+              "scanout counter delta offset");
+static_assert(offsetof(OnionFpsSample, scanout_dt_ns) == 104,
+              "scanout counter interval offset");
+static_assert(offsetof(OnionFpsSample, counter_flags) == 112,
+              "counter flags offset");
+static_assert(offsetof(OnionFpsSample, render_counter) == 116,
+              "render counter source offset");
 #endif
