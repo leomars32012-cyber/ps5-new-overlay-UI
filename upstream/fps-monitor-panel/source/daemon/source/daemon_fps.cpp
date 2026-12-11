@@ -81,8 +81,16 @@ struct RateDiag {
   RateStatus status = RateStatus::NotAttempted;
   uint64_t count = 0;
   uint64_t delta = 0;
+  uint64_t dt_ns = 0;
   double dt = 0.0;
   double raw_hz = 0.0;
+};
+
+struct CounterDelta {
+  uint64_t delta = 0;
+  uint64_t dt_ns = 0;
+  uint64_t sample_ns = 0;
+  bool valid = false;
 };
 
 const char *rate_status_name(RateStatus status) {
@@ -147,6 +155,10 @@ struct VsyncBus {
   std::atomic<uint32_t> fps_bits{0};
   std::atomic<uint64_t> title_hash{0};
   std::atomic<uint64_t> timestamp_ns{0};
+  std::atomic<uint64_t> counter_delta{0};
+  std::atomic<uint64_t> counter_dt_ns{0};
+  std::atomic<uint64_t> counter_sample_ns{0};
+  std::atomic<uint8_t> counter_valid{0};
   std::atomic<uint8_t> valid{0};
 };
 
@@ -245,7 +257,8 @@ float bits_float(uint32_t bits) {
   return value;
 }
 
-void publish_vsync_state(bool valid, const char *tid, float fps) {
+void publish_vsync_state(bool valid, const char *tid, float fps,
+                         const CounterDelta &counter) {
   uint32_t seq = g_vsync_bus.seq.load(std::memory_order_relaxed);
   if (seq & 1u)
     ++seq;
@@ -253,11 +266,53 @@ void publish_vsync_state(bool valid, const char *tid, float fps) {
   g_vsync_bus.fps_bits.store(float_bits(fps), std::memory_order_relaxed);
   g_vsync_bus.title_hash.store(title_hash(tid), std::memory_order_relaxed);
   g_vsync_bus.timestamp_ns.store(monotonic_ns(), std::memory_order_relaxed);
+  g_vsync_bus.counter_delta.store(counter.delta, std::memory_order_relaxed);
+  g_vsync_bus.counter_dt_ns.store(counter.dt_ns, std::memory_order_relaxed);
+  g_vsync_bus.counter_sample_ns.store(counter.sample_ns, std::memory_order_relaxed);
+  g_vsync_bus.counter_valid.store(counter.valid ? 1 : 0, std::memory_order_relaxed);
   g_vsync_bus.valid.store(valid ? 1 : 0, std::memory_order_relaxed);
   g_vsync_bus.seq.store(seq + 2u, std::memory_order_release);
 }
 
-void clear_vsync_state() { publish_vsync_state(false, nullptr, 0.f); }
+void clear_vsync_state() { publish_vsync_state(false, nullptr, 0.f, {}); }
+
+bool read_vsync_counter(const char *tid, CounterDelta *out,
+                        uint64_t *last_sample_ns) {
+  if (!tid || !out || !last_sample_ns)
+    return false;
+  *out = {};
+  const uint64_t wanted_title = title_hash(tid);
+  for (int attempt = 0; attempt < 4; ++attempt) {
+    const uint32_t seq1 = g_vsync_bus.seq.load(std::memory_order_acquire);
+    if (seq1 & 1u)
+      continue;
+    const uint64_t sample_title =
+        g_vsync_bus.title_hash.load(std::memory_order_relaxed);
+    const uint64_t delta =
+        g_vsync_bus.counter_delta.load(std::memory_order_relaxed);
+    const uint64_t dt_ns =
+        g_vsync_bus.counter_dt_ns.load(std::memory_order_relaxed);
+    const uint64_t sample_ns =
+        g_vsync_bus.counter_sample_ns.load(std::memory_order_relaxed);
+    const bool valid =
+        g_vsync_bus.counter_valid.load(std::memory_order_relaxed) != 0;
+    const uint32_t seq2 = g_vsync_bus.seq.load(std::memory_order_acquire);
+    if (seq1 != seq2 || (seq2 & 1u))
+      continue;
+    const uint64_t now = monotonic_ns();
+    if (!valid || sample_title != wanted_title || sample_ns == 0 ||
+        dt_ns == 0 || now < sample_ns || now - sample_ns > kVsyncStaleNs ||
+        sample_ns <= *last_sample_ns)
+      return false;
+    *last_sample_ns = sample_ns;
+    out->delta = delta;
+    out->dt_ns = dt_ns;
+    out->sample_ns = sample_ns;
+    out->valid = true;
+    return true;
+  }
+  return false;
+}
 
 bool read_vsync_fps(const char *tid, float *out, VsyncReadDiag *diag) {
   if (diag)
@@ -340,6 +395,8 @@ RateDiag sample_hz(CounterState &st, uint64_t count, float *out) {
     return diag;
   }
   diag.dt = now - st.t;
+  if (diag.dt > 0.0)
+    diag.dt_ns = static_cast<uint64_t>(diag.dt * 1000000000.0);
   if (now <= st.t) {
     st.count = count;
     st.t = now;
@@ -388,6 +445,24 @@ void attach_frame_count(OnionFpsSample &s,
   s.frames_milli = frames.frames_milli();
   s.frames_mono_ns = frames.last_ns();
   s.raw_fps = raw_fps;
+}
+
+void attach_counter_data(OnionFpsSample &s, const RateDiag *render,
+                         uint8_t render_source,
+                         const CounterDelta &scanout) {
+  s.ext_flags |= ONION_FPS_EXT_FLAG_COUNTERS_V1;
+  if (render && render->status == RateStatus::Ok &&
+      render->delta != 0 && render->dt_ns != 0) {
+    s.counter_flags |= ONION_FPS_COUNTER_RENDER_VALID;
+    s.render_delta = render->delta;
+    s.render_dt_ns = render->dt_ns;
+    s.render_counter = render_source;
+  }
+  if (scanout.valid && scanout.dt_ns != 0) {
+    s.counter_flags |= ONION_FPS_COUNTER_SCANOUT_VALID;
+    s.scanout_delta = scanout.delta;
+    s.scanout_dt_ns = scanout.dt_ns;
+  }
 }
 
 } // namespace
@@ -483,9 +558,20 @@ void *vsync_fps_sampler_thread(void *args) noexcept {
                onion::fps::dce_sample_status_name(sample_status),
                dce.last_errno());
     }
+    const bool counter_updated =
+        sample_ok && (rate_diag.status == RateStatus::Ok ||
+                      rate_diag.status == RateStatus::CounterStalled) &&
+        rate_diag.dt_ns != 0;
+    CounterDelta scanout_counter;
+    if (counter_updated) {
+      scanout_counter.delta = rate_diag.delta;
+      scanout_counter.dt_ns = rate_diag.dt_ns;
+      scanout_counter.sample_ns = monotonic_ns();
+      scanout_counter.valid = true;
+    }
     const bool bus_updated = sample_ok && rate_diag.status == RateStatus::Ok;
-    if (bus_updated) {
-      publish_vsync_state(true, tid.c_str(), hz);
+    if (counter_updated || bus_updated) {
+      publish_vsync_state(bus_updated, tid.c_str(), hz, scanout_counter);
       if (!logged_active) {
         LOG_INFO("fps: vsync source active tid=%s fps=%.2f", tid.c_str(), hz);
         logged_active = true;
@@ -551,6 +637,7 @@ void *fps_sampler_thread(void *args) noexcept {
   uint64_t last_diag_ns = 0;
   uint64_t last_publish_diag_ns = 0;
   uint64_t last_fallback_diag_ns = 0;
+  uint64_t last_scanout_sample_ns = 0;
 
   (void)onion::fps::publish_open();
 
@@ -577,6 +664,7 @@ void *fps_sampler_thread(void *args) noexcept {
       window_n = 0;
       window_i = 0;
       dead_ticks = 0;
+      last_scanout_sample_ns = 0;
       last_publish_valid = -1;
     }
     const bool enabled = cfg.overlay_enabled && cfg.overlay_fps;
@@ -621,6 +709,7 @@ void *fps_sampler_thread(void *args) noexcept {
       window_n = 0;
       window_i = 0;
       dead_ticks = 0;
+      last_scanout_sample_ns = 0;
       logged_vsync_fallback = false;
       last_publish_valid = -1;
       publish_invalid(-1, nullptr);
@@ -659,6 +748,7 @@ void *fps_sampler_thread(void *args) noexcept {
         window_n = 0;
         window_i = 0;
         dead_ticks = 0;
+        last_scanout_sample_ns = 0;
         logged_vsync_fallback = false;
         last_publish_valid = -1;
       }
@@ -779,6 +869,9 @@ void *fps_sampler_thread(void *args) noexcept {
       VsyncReadDiag bc_vsync_diag;
       const bool bc_have_vsync =
           read_vsync_fps(tid.c_str(), &bc_vsync_fps, &bc_vsync_diag);
+      CounterDelta scanout_counter;
+      (void)read_vsync_counter(tid.c_str(), &scanout_counter,
+                               &last_scanout_sample_ns);
       onion::fps::BcIn bc_in;
       bc_in.bc_ok = bc_ok;
       bc_in.bc = bc_hz;
@@ -804,6 +897,12 @@ void *fps_sampler_thread(void *args) noexcept {
         std::strncpy(bc_sample.title_id, tid.c_str(),
                      sizeof(bc_sample.title_id) - 1);
         attach_frame_count(bc_sample, frames, bc_out.fps);
+        const RateDiag *bc_render = bc_ok ? &bc_rate_diag : nullptr;
+        attach_counter_data(
+            bc_sample, bc_render,
+            bc_render ? ONION_FPS_RENDER_COUNTER_BC_FLIP
+                      : ONION_FPS_RENDER_COUNTER_NONE,
+            scanout_counter);
         onion::fps::publish(bc_sample);
         if (last_publish_valid != 1) {
           LOG_INFO("fps: bc source active tid=%s pid=%d fps=%.2f "
@@ -890,6 +989,9 @@ void *fps_sampler_thread(void *args) noexcept {
     VsyncReadDiag vsync_diag;
     const bool have_vsync =
         read_vsync_fps(tid.c_str(), &vsync_fps, &vsync_diag);
+    CounterDelta scanout_counter;
+    (void)read_vsync_counter(tid.c_str(), &scanout_counter,
+                             &last_scanout_sample_ns);
     const bool render_live = hin.ring_ok || hin.global_ok;
     if (have_vsync) {
       hin.scanout_ok = true;
@@ -939,8 +1041,18 @@ void *fps_sampler_thread(void *args) noexcept {
     sample.fps = hout.valid ? hout.fps : 0.f;
     sample.unix_ns = onion_fps_realtime_ns();
     std::strncpy(sample.title_id, tid.c_str(), sizeof(sample.title_id) - 1);
-    if (sample.valid)
+    if (sample.valid) {
       attach_frame_count(sample, frames, raw_fps);
+      const RateDiag *render_counter =
+          hin.ring_ok ? &ring_rate_diag
+                      : (hin.global_ok ? &global_rate_diag : nullptr);
+      const uint8_t render_source =
+          hin.ring_ok ? ONION_FPS_RENDER_COUNTER_AGC_RING
+                      : (hin.global_ok ? ONION_FPS_RENDER_COUNTER_AGC_GLOBAL
+                                       : ONION_FPS_RENDER_COUNTER_NONE);
+      attach_counter_data(sample, render_counter, render_source,
+                          scanout_counter);
+    }
     onion::fps::publish(sample);
 
     if (last_publish_valid != static_cast<int>(sample.valid)) {
