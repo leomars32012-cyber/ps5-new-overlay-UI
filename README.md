@@ -1,6 +1,6 @@
 # PS5 FPS Monitor Overlay
 
-<sub>Next release: `v1.0.16-beta.16` — adds stable active-game readiness before ShellUI injection, plus the previously merged frame-generation FPS and Safe Mode work.</sub>
+<sub>Latest tested build: `v1.0.16-beta.17` — adds independently configurable LAG, worst-frame, render-rate and scanout-rate telemetry visibility, with consistent unavailable-data handling.</sub>
 
 A native in-game performance HUD for jailbroken PlayStation 5 consoles. The shipped payload is based on **[rawalakshay/fps-monitor-panel](https://github.com/rawalakshay/fps-monitor-panel)**. The upstream implementation is the active product foundation; this repository retains its source, build system, settings app, license and notices under `upstream/fps-monitor-panel/`.
 
@@ -16,7 +16,9 @@ The upstream monitoring pipeline provides:
 - Ten-second AVG and LOW statistics, with the LOW label reflecting whether it is derived from per-frame data.
 - FPS target inference/tracking and good/warning/bad performance states.
 - FPS and frame-time history charts, a stability indicator, session statistics, and hitch/stall detection.
-- **LAG and WORST FRAME**: detected hitches per minute and the longest frame/stall over a rolling 60-second window.
+- **LAG**: estimated hitch events per minute over a rolling 60-second window.
+- **WORST FRAME**: longest observed frame/stall over the same rolling window.
+- Independent **RENDER** and **SCANOUT** rate readings when their respective raw counters are valid.
 - A 7.5-second frame-time graph.
 - Detail modes: `minimal`, `compact`, `panel`, and `full`.
 - Themes: `classic`, `mono`, `aurora`, `vice`, `emerald`, `sunset`, `arctic`, `crimson`, and `gold`.
@@ -49,10 +51,21 @@ The overlay derives these two readings from the existing FPS producer and `Frame
 
 - **LAG** is the estimated number of detected hitch events per minute, measured over the rolling 60-second history (or the available history while the timeline is warming up).
 - **WORST FRAME** is the longest frame time observed in that same rolling window, including a stall that is still in progress.
-- The existing hitch threshold is unchanged: a frame is flagged when it exceeds `max(100 ms, 3 × target frame time)`.
+- LAG uses a dedicated threshold of at least `1.5 × target frame time` (for example, 50 ms at 30 FPS or 25 ms at 60 FPS). The legacy HITCH alert threshold remains unchanged at `max(100 ms, 3 × target frame time)`. 
 - The producer publishes aggregated spans at about 30 Hz, not individual frame timestamps. Each qualifying completed span is counted once, and an ongoing stall is counted once; therefore LAG is an estimated frame-pacing metric, not an exact per-frame hitch count.
 - These values do **not** measure input-to-display latency or physical display response time. They apply to any game for which the existing FPS producer supplies usable frame-count telemetry.
-- The web settings page exposes `overlay.show_lag` (default `true`) to show or hide both readings.
+- The web settings page exposes independent `show_lag` and `show_worst_frame` switches (both default `true`).
+
+### Render and scanout counter telemetry
+
+The shared FPS sample carries backward-compatible raw counter deltas while retaining its 128-byte layout and existing seqlock semantics. The overlay converts each valid delta/elapsed-time pair into a rate; it does not reconstruct or claim individual frame presentation timestamps.
+
+- **RENDER** reports the selected render-counter rate and identifies its source: `AGC`, `GLOBAL`, or `BC SUBMIT`. `BC SUBMIT` counts flip submissions; it is not proof of actual presentation.
+- **SCANOUT** reports the independent DCE scanout-counter rate. It is a display-path rate, not a per-frame display-latency measurement.
+- Render and scanout validity are independent. Either metric is hidden when its counter is unavailable or its visibility switch is disabled.
+- Frame-generation Safe Mode intentionally skips PS5-native AGC sampling, so **RENDER may be unavailable** while SCANOUT remains available. This is expected behavior, not a rendering fault.
+- Sampling continues to use the existing approximately 33 ms cadence. No additional game hook, VideoOut hook, high-frequency DCE poller, or worker thread is introduced.
+- The source counters are aggregate counters sampled over intervals. They do not provide exact per-frame timestamps, queue depth, or input-to-display latency.
 
 ### System telemetry
 
@@ -77,13 +90,13 @@ Each reading carries independent validity state. Failed, unavailable or out-of-r
 
 ### Overlay settings and live reload
 
-The settings UI controls overlay enablement, edge, alignment, margin, detail level, theme, text size, background opacity, metric visibility and order, frame-graph visibility/opacity, and the extra FPS pill. The nine independent system metrics can be reordered separately from their visibility state; see [Reorderable system metrics](#reorderable-system-metrics). Settings are stored in the upstream INI configuration.
+The settings UI controls overlay enablement, edge, alignment, margin, detail level, theme, text size, background opacity, metric visibility and order, frame-graph visibility/opacity, and the extra FPS pill. All 13 system metrics can be reordered independently of their visibility state; see [Reorderable system metrics](#reorderable-system-metrics). Settings are stored in the upstream INI configuration.
 
-The settings UI includes an independent **LAG and worst-frame visibility** switch. The ShellUI side checks for configuration changes about once per second and applies updates without requiring the payload to be restarted. If the config file is temporarily missing, the last loaded settings remain active.
+The settings UI provides independent visibility switches for **LAG**, **Worst frame**, **Render rate**, and **Scanout rate**. Render rate can be unavailable in frame-generation Safe Mode; scanout rate is sourced independently from DCE. The ShellUI side checks for configuration changes about once per second and applies updates without requiring the payload to be restarted. If the config file is temporarily missing, the last loaded settings remain active.
 
 ### Reorderable system metrics
 
-The settings page includes a **Metric order** control with up/down actions for all nine independent system metrics:
+The settings page includes a **Metric order** control with up/down actions for all 13 system metrics:
 
 1. CPU — `cpu`
 2. GPU — `gpu`
@@ -94,21 +107,25 @@ The settings page includes a **Metric order** control with up/down actions for a
 7. GPU clock — `gpu_clock`
 8. SSD temperature — `ssd_temp`
 9. SoC power — `soc_power`
+10. LAG — `lag`
+11. Worst frame — `worst_frame`
+12. Render rate — `render_rate`
+13. Scanout rate — `scanout_rate`
 
-The order is independent of each metric's visibility. Hidden metrics stay in the saved sequence and return to their chosen position when made visible again. The scene builder applies this same order in both the compact strip and panel system-metric layouts.
+The order is independent of each metric's visibility. Hidden metrics stay in the saved sequence and return to their chosen position when made visible again. The scene builder applies this same order in both compact and panel system-metric layouts.
 
 **What is not part of this reorder control:** FPS/chart components and the internal layout groups are separate scene elements. The older six-slot `overlay.order` setting is also distinct; it is not the nine-item standalone monitor `metrics_order` sequence.
 
-The order is serialized as `overlay.metrics_order` in `config.ini`, and is persisted with the other settings. The web settings API accepts the complete nine-item sequence only: missing IDs, duplicates, unknown names and malformed sequences are rejected. The scene-side normalizer also removes invalid/duplicate IDs and appends any missing IDs defensively.
+The order is serialized as `overlay.metrics_order` in `config.ini`, and is persisted with the other settings. The web settings API accepts the complete 13-item sequence only: missing IDs, duplicates, unknown names and malformed sequences are rejected. The scene-side normalizer also removes invalid/duplicate IDs and appends any missing IDs defensively.
 
 Default:
 ```ini
-metrics_order=cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power
+metrics_order=cpu,gpu,memory,fan,ip,cpu_clock,gpu_clock,ssd_temp,soc_power,lag,worst_frame,render_rate,scanout_rate
 ```
 
 Example (reverse sequence):
 ```ini
-metrics_order=soc_power,ssd_temp,gpu_clock,cpu_clock,ip,fan,memory,gpu,cpu
+metrics_order=scanout_rate,render_rate,worst_frame,lag,soc_power,ssd_temp,gpu_clock,cpu_clock,ip,fan,memory,gpu,cpu
 ```
 
 Reordering is a draft until **Save** is pressed. **Discard** restores the last saved order; the reset action restores defaults while retaining the master enabled state.
@@ -133,7 +150,7 @@ The imported implementation is pinned by `upstream/FPS_MONITOR_PANEL_UPSTREAM_CO
 | `source/fps_monitor/web/index.html` | Settings web UI, live preview, visibility switches, draft/save/discard, metric ordering |
 | `source/libonion_settings/include/onion/settings.hpp` | Settings structure, stable metric IDs, default order, normalization and serialization helper declarations |
 | `source/libonion_settings/source/settings.cpp` | INI parsing, `parse_overlay_system_order()`, settings load/save and serialization |
-| `source/shellui/include/overlay_scene.hpp` | `FrameTimeline`, estimated hitch-rate calculation, 60-second worst-frame window, telemetry/readings types, scene model and `build_scene()` |
+| `source/shellui/include/overlay_scene.hpp` | `FrameTimeline`, estimated hitch-rate calculation, 60-second worst-frame window, raw render/scanout rate model, telemetry/readings types, scene model and `build_scene()` |
 | `source/shellui/src/overlay_scene_renderer.cpp` | Reconciles scene rectangles/text into ShellUI UI2 widgets; `overlay_scene_apply()` and cleanup |
 | `tests/host/scene_test.cpp` | Host-side scene geometry, visibility and metric-order tests |
 | `tests/host/web_config_test.cpp` | Host-side settings API validation, parsing and JSON/config tests |
@@ -225,6 +242,7 @@ GitHub Actions runs the host tests, builds the standard payload and optional HUD
 
 - Host tests cover the portable settings and scene-building logic; they do not execute ShellUI or firmware kernel APIs.
 - The frame-generation FPS path has passed host formula tests and user-reported hardware checks with PS5-MVFG and LPZ-Framegen. Safe Mode has passed CI and user-reported PS5 smoke testing; this is not exhaustive compatibility or kernel-panic testing.
+- Raw render/scanout counter-rate telemetry and independent visibility controls passed CI, including the PS5 SDK build. The merged build was also tested successfully by the user before this release. Render telemetry is intentionally unavailable in frame-generation Safe Mode when AGC sampling is skipped.
 - The active-game readiness gate has passed CI and repeated user-reported full-restart smoke tests. It delays ShellUI injection until the same foreground game process is observed consistently; it does not prove that every possible ShellUI lifecycle race is eliminated.
 - A successful PS5 cross-build proves compilation/linking, not that a metric's kernel symbol, sensor selector, units or interpretation is valid on every firmware.
 - GPU temperature is the SoC sensor-0 value currently displayed in the GPU section.
