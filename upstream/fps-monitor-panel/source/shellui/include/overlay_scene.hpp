@@ -1875,13 +1875,18 @@ inline Scene build_panel(const Options &opt, const Readings &r,
     x += advance(v, m.ft_pt) + ug;
     b.text("id_osc_fr_u", x, Builder::left_w("ms", m.label_pt), y, ch, "ms",
            kLabel, m.label_pt, kWeightLabel, TextAlign::Left, m.ft_pt);
+    if (is_hitch(r.frame_ms_max, target))
+      b.text("id_osc_hitch", x0 + iw * 0.5f, iw * 0.5f, y, ch,
+             "HITCH " + fmt("%.0f", std::min(r.frame_ms_max, 99999.0f)) + " ms", kBad, m.label_pt,
+             kWeightValue, TextAlign::Right, m.ft_pt);
+    y += ch + m.chart_gap;
     if (opt.show_lag) {
       const std::string lag = r.lag_hitches_per_min >= 0.0f
           ? "LAG " + fmt("%.0f", r.lag_hitches_per_min) + "/min"
           : std::string("LAG ") + kDash;
-      b.text("id_osc_lag", x0 + iw * 0.5f, iw * 0.5f, y, ch, lag,
+      b.text("id_osc_lag", x0, iw, y, ch, lag,
              r.lag_hitches_per_min >= 1.0f ? kBad : kHeading, m.label_pt,
-             kWeightValue, TextAlign::Right, m.ft_pt);
+             kWeightValue, TextAlign::Left, m.ft_pt);
       y += ch + m.chart_gap;
       const std::string worst = r.worst_frame_ms >= 0.0f
           ? "WORST FRAME " + fmt("%.1f", std::min(r.worst_frame_ms, 99999.0f)) + " ms"
@@ -1889,12 +1894,8 @@ inline Scene build_panel(const Options &opt, const Readings &r,
       b.text("id_osc_worst_frame", x0, iw, y, ch, worst,
              is_hitch(r.worst_frame_ms, target) ? kBad : kHeading, m.label_pt,
              kWeightValue, TextAlign::Left, m.ft_pt);
-    } else if (is_hitch(r.frame_ms_max, target)) {
-      b.text("id_osc_hitch", x0 + iw * 0.5f, iw * 0.5f, y, ch,
-             "HITCH " + fmt("%.0f", std::min(r.frame_ms_max, 99999.0f)) + " ms", kBad, m.label_pt,
-             kWeightValue, TextAlign::Right, m.ft_pt);
+      y += ch + m.chart_gap;
     }
-    y += ch + m.chart_gap;
   }
 
   /* SESSION 4:12 | AVG 59.6 | LOW 52 | BELOW 3% | DROPS 2 */
